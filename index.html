@@ -148,6 +148,18 @@ body.locked #rail,body.locked #bnav,body.locked main,body.locked #sync{display:n
 @media (max-width:760px){[data-theme=retro] #bnav{border-radius:0;box-shadow:var(--sh);margin:0 3px}}
 @media (min-width:761px){.sheet .shb{padding:0 6px 6px;margin:0 -6px}}
 .gc>.gst{flex-direction:row}.gc>.gst i{display:block}
+/* subtask editor */
+.subed{display:flex;flex-direction:column;gap:8px}.subr{display:flex;align-items:center;gap:8px;transition:opacity .25s,transform .25s var(--e)}.subr.leaving{opacity:0;transform:translateX(16px)}.subr .in{flex:1;height:42px}.sbd{width:16px;height:16px;border-radius:5px;box-shadow:var(--shs);flex:none}.sbd.on{background:var(--btn);box-shadow:none}.subadd{align-self:flex-start;margin-top:6px}
+/* focus mode */
+#focus{position:fixed;inset:0;z-index:70;background:var(--bg);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transform:scale(1.04);transition:opacity .5s var(--e),transform .7s var(--e);overflow:auto;padding:30px 16px}#focus.open{opacity:1;pointer-events:auto;transform:none}
+.fx{width:min(640px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;position:relative;margin:auto}.fx .fmin{position:absolute;left:-6px;top:-6px}.ft{margin:6px 0 0;justify-content:center;font-size:clamp(26px,4.5vw,40px)}.fc{display:flex;align-items:center;gap:8px}
+.ftm{font-size:clamp(64px,13vw,128px);font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.05;margin:14px 0 18px}
+.fsubs{width:100%;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:2px}.fsubs .sbr{padding:10px 14px;font-size:16px;border-radius:14px;transition:background .3s}.fsubs .sbr:hover{background:var(--card)}
+.fadd{width:100%;margin-top:8px}.fx .bar{width:100%}.facts{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap;justify-content:center}.facts .pl{height:50px;padding:0 28px}
+.fx.done{animation:rise .6s var(--e)}.bigcheck{width:110px;height:110px;border-radius:50%;background:var(--btn);color:var(--btnt);display:grid;place-items:center;animation:pop .7s var(--e);margin-bottom:12px}@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+[data-theme=retro] .ftm{font-family:var(--f);font-weight:400;font-size:clamp(40px,10vw,90px)}[data-theme=retro] .bigcheck{border-radius:0;background:var(--g);box-shadow:var(--sh);margin:8px}[data-theme=retro] .fsubs .sbr:hover{background:#fff;box-shadow:var(--sh)}
+#ts{z-index:90}
+body.focusing #ts{top:24px;bottom:auto;transform:translate(-50%,-20px)}body.focusing #ts.show{transform:translate(-50%,0)}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -161,7 +173,7 @@ body.locked #rail,body.locked #bnav,body.locked main,body.locked #sync{display:n
 </div></div></div>
 <nav id="rail"></nav><div id="sync" role="button" tabindex="0" data-act="syncNow"><span>…</span></div>
 <main><div id="mn"></div></main><nav id="bnav"></nav>
-<div id="timer"></div><div id="ts" role="status"></div><div id="ov"><div id="sheet" class="sheet"></div></div>
+<div id="focus"></div><div id="timer"></div><div id="ts" role="status"></div><div id="ov"><div id="sheet" class="sheet"></div></div>
 <script>
 const ACCESS_CODE="STUDENT2026", SUPABASE_URL="https://pzdeinlfpnsgnnopspjr.supabase.co", SUPABASE_ANON_KEY="sb_publishable_K2vSl3r85xOLi_Vvlhj3Mw_dCZYflD2", DATA_TABLE="user_data", DATA_COLUMN="content_v2";
 const OWNER_KEY="locus2.owner", UNLOCK_KEY="locus2.unlocked", UNLOCK_MS=24*3600*1000;
@@ -533,7 +545,7 @@ const libBooks=cid=>{const l=S.books.filter(b=>cid==="_personal"?(!b.courseId||!
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.0.0";
+const LOCUS_BUILD="2.0.1";
 const $=id=>document.getElementById(id);
 const IC={
  sun:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
@@ -794,7 +806,7 @@ function render(){
   const key=view+":"+(view==="courses"?(openCourse||""):"")+":"+(view==="plan"?calMonth:"")+(view==="settings"?setSec:"");
   const html=viewHTML();
   if(key!==lastKey){mount($("mn"),html); lastKey=key; window.scrollTo(0,0)} else patch($("mn"),html);
-  mountedOnce=true; setSync(); renderTimer(); flushToasts();
+  mountedOnce=true; setSync(); renderTimer(); renderFocus(); flushToasts();
 }
 function nav(v){if(v===view&&!openCourse&&v!=="settings") return; view=v; openCourse=null; render()}
 
@@ -802,8 +814,20 @@ function nav(v){if(v===view&&!openCourse&&v!=="settings") return; view=v; openCo
 function actItem(){const a=S.active; if(!a) return null; return a.kind==="task"?S.tasks.find(x=>x.id===a.id):S.books.find(x=>x.id===a.id)}
 const mmss=ms=>{const s=Math.floor(ms/1000);return pad(Math.floor(s/60))+":"+pad(s%60)}
 function renderTimer(){const el=$("timer"), it=actItem(); if(!S.active||!it){el.classList.remove("show");return}
-  el.classList.add("show"); el.innerHTML=`<span class="dot"></span><b>${esc(it.title)}</b><span class="tm" id="tm">${mmss(Date.now()-S.active.start)}</span><button class="pl sm" data-act="finishT">${ic("stop",13)}Зупинити</button>`}
-setInterval(()=>{const t=$("tm"); if(t&&S.active) t.textContent=mmss(Date.now()-S.active.start)},1000);
+  el.classList.add("show"); el.innerHTML=`<span class="dot"></span><b data-act="openFocus" style="cursor:pointer" title="Відкрити фокус">${esc(it.title)}</b><span class="tm" id="tm">${mmss(Date.now()-S.active.start)}</span><button class="pl sm" data-act="finishT">${ic("stop",13)}Зупинити</button>`}
+setInterval(()=>{if(!S.active) return; const t=$("tm"), f=$("ftm"); const v=mmss(Date.now()-S.active.start); if(t) t.textContent=v; if(f) f.textContent=v},1000);
+let focusWas=false;
+function renderFocus(){const el=$("focus"), it=actItem();
+  if(focusDone){el.classList.add("open"); document.body.classList.add("noscroll","focusing"); patch(el,`<div class="fx done" data-k="done"><div class="bigcheck">${ic("check",56)}</div><h1>Готово</h1><div class="lab s">${esc(focusDone.title)} · ${Math.max(1,Math.round(focusDone.ms/60000))} хв</div></div>`); focusWas=true; return}
+  if(!focusOpen||!S.active||!it){el.classList.remove("open"); if(focusWas){document.body.classList.remove("noscroll","focusing"); focusWas=false} return}
+  const c=course(it.courseId), ss=subsOf(it), d=ss.filter(x=>x.done).length, first=!focusWas; focusWas=true; document.body.classList.add("noscroll","focusing");
+  const html=`<div class="fx" data-k="fx"><button class="ib fmin" data-act="closeFocus" aria-label="Згорнути" title="Згорнути, таймер продовжує йти">${ic("chevL",20)}</button>
+   <div class="lab fc">${mkOf(c)}<span>${esc(c?c.name:"")}</span></div><h1 class="ft">${esc(it.title)}</h1><div class="ftm" id="ftm">${mmss(Date.now()-S.active.start)}</div>
+   <div class="fsubs" data-k="fsubs">${ss.map(x=>`<label class="sbr${x.done?" dn":""}" data-k="s${x.id}"><input type="checkbox" data-act="sub" data-id="${it.id}" data-s="${x.id}" ${x.done?"checked":""}><i></i><span>${esc(x.t)}</span></label>`).join("")}</div>
+   <form class="fadd" data-form="fsub" data-k="fadd"><input class="in" id="fs_t" placeholder="Додати підпункт. Enter" autocomplete="off"></form>
+   ${ss.length?`<div class="lab s" data-k="fc2">${d} з ${ss.length}</div>${bar(d/ss.length)}`:""}
+   <div class="facts" data-k="facts"><button class="pl g" data-act="finishT">${ic("stop",14)}Зупинити</button><button class="pl" data-act="completeFocus">${ic("check",16)}Завершити завдання</button></div></div>`;
+  el.classList.add("open"); if(first||!el.querySelector(".fx")) mount(el,html,false); else patch(el,html)}
 
 /* ---------- settings view ---------- */
 const SECS=[["look","Вигляд","palette"],["study","Навчання","courses"],["sync","Синхронізація","cloud"],["data","Дані","database"],["acc","Акаунт","user"]];
@@ -842,17 +866,25 @@ const delBtn=(act,id)=>`<button class="pl g red" data-act="${act}" data-id="${id
 
 /* ---------- task ---------- */
 let formCtx={};
+const subRow=s=>`<div class="subr" data-sid="${esc(s.id||"")}" data-done="${s.done?1:0}"><i class="sbd${s.done?" on":""}"></i><input class="in" value="${esc(s.t||"")}" placeholder="Підпункт, Enter додає наступний" autocomplete="off"><button type="button" class="ib" data-act="rmSubRow" aria-label="Видалити підпункт">${ic("x",15)}</button></div>`;
+function addSubRow(after){const box=$("f_subs"); if(!box) return; const tpl=document.createElement("template"); tpl.innerHTML=subRow({}); const r=tpl.content.firstElementChild; if(after&&after.nextSibling) box.insertBefore(r,after.nextSibling); else box.appendChild(r); if(!REDUCE) r.classList.add("enter"); r.querySelector("input").focus(); return r}
+ACT.addSubRow=()=>addSubRow(null);
+ACT.rmSubRow=b=>{const r=b.closest(".subr"); r.classList.add("leaving"); setTimeout(()=>r.remove(),REDUCE?0:260)};
+document.addEventListener("keydown",e=>{const i=e.target; if(!i.closest||!i.closest(".subr")) return; const row=i.closest(".subr");
+  if(e.key==="Enter"){e.preventDefault(); if(i.value.trim()) addSubRow(row)}
+  else if(e.key==="Backspace"&&i.value===""){e.preventDefault(); const p=row.previousElementSibling; row.remove(); if(p) p.querySelector("input").focus()}});
 function taskSheet(id,pre={}){
   const t=id?S.tasks.find(x=>x.id===id):null; if(id&&!t) return;
   if(!activeCourses().length){toast("Спочатку створи курс"); ACT.addCourse(); return}
   formCtx={id};
   const cid=t?t.courseId:(pre.course||(S.settings.lastCourse&&course(S.settings.lastCourse)?S.settings.lastCourse:activeCourses()[0].id));
   const nx=cycle().next;
+  setTimeout(()=>{if(!t&&$("f_subs")&&!$("f_subs").children.length){}},0);
   openSheet(`${sheetHead(t?"Завдання":"Нове завдання")}<div class="shb">
    ${fld("Назва",inp("f_title",t?t.title:"",'autofocus placeholder="Що потрібно зробити"'))}
    <div class="fr">${fld("Курс",sel("f_course",courseOpts(),cid))}${fld("Дедлайн",`<input class="in" type="date" id="f_due" value="${t?(t.due||""):(pre.due||"")}" placeholder="${nx||""}">`)}</div>
    <div class="fr">${fld("Запланувати на",`<input class="in" type="date" id="f_plan" value="${t?(t.plan||""):(pre.plan||"")}">`)}${fld("Повторення",`<label class="sw"><input type="checkbox" id="f_recall" ${t&&t.recall?"checked":""}><i></i><span>Пригадати після виконання</span></label>`)}</div>
-   ${fld("Підпункти, кожен з нового рядка",`<textarea class="in" id="f_subs" rows="4" placeholder="Прочитати\nВиписати тези">${t?esc(subsOf(t).map(x=>x.t).join("\n")):""}</textarea>`)}
+   <div class="fl"><span class="lab">Підпункти</span><div class="subed" id="f_subs">${(t?subsOf(t):[]).map(subRow).join("")}</div><button type="button" class="pl g sm subadd" data-act="addSubRow">${ic("plus",14)}Підпункт</button></div>
    ${t&&t.sup?`<div class="muted">Це завдання супервізії, дата береться з календаря.</div>`:""}
   </div>${sheetFoot("saveTask",t&&!t.sup?delBtn("delTask",t.id):"")}`);
 }
@@ -861,13 +893,13 @@ ACT.editTask=b=>taskSheet(b.dataset.id);
 ACT.saveTask=b=>{
   const title=val("f_title"); if(!title){shake($("f_title")); return}
   const id=formCtx.id, cid=$("f_course").value, due=$("f_due").value, plan=$("f_plan").value, recall=$("f_recall").checked;
-  const lines=$("f_subs").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const rows=[...document.querySelectorAll("#f_subs .subr")].map(r=>({sid:r.dataset.sid,done:r.dataset.done==="1",t:r.querySelector("input").value.trim()})).filter(x=>x.t);
   pushUndo(); closeSheet();
   let t=id&&S.tasks.find(x=>x.id===id);
   if(!t){t={id:uid(),kind:"task",done:false,createdAt:Date.now(),subs:[]}; S.tasks.push(t)}
   Object.assign(t,{courseId:cid,due:due||"",plan:plan||"",recall}); if(!t.sup||t.title===title){} else t.titleSet=true; t.title=title; if(t.sup) t.titleSet=title!=="Супервізія";
   if(due) t.noDue=false; else if(!t.sup&&!cycle().next) t.noDue=true; else t.noDue=false;
-  const old=subsOf(t), keep=lines.map(l=>{const o=old.find(x=>x.t===l); return o||{id:uid(),t:l,done:false}});
+  const old=subsOf(t), keep=rows.map(r=>{const o=old.find(x=>x.id===r.sid); return o?Object.assign(o,{t:r.t}):{id:uid(),t:r.t,done:false}});
   t.subs=keep; if(keep.length&&keep.every(x=>x.done)&&!t.done){t.done=true;t.doneAt=Date.now()}
   S.settings.lastCourse=cid; commit(); toast(id?"Збережено":"Завдання додано",true);
 };
@@ -876,7 +908,7 @@ ACT.delTask=b=>{const t=S.tasks.find(x=>x.id===b.dataset.id); if(!t) return; pus
 ACT.done=b=>{const t=S.tasks.find(x=>x.id===b.dataset.id); if(!t) return; pushUndo();
   if(t.sup){setTue(t.sup,"done")} else if(t.done) uncompleteTask(t.id); else completeTask(t.id,null);
   if(!t.done||true) toast(t.done?"Виконано":"Повернуто в роботу",true)};
-ACT.sub=b=>{pushUndo(); toggleSub(b.dataset.id,b.dataset.s)};
+ACT.sub=b=>{pushUndo(); if(focusOpen){const t=S.tasks.find(x=>x.id===b.dataset.id), x=t&&subsOf(t).find(y=>y.id===b.dataset.s); if(x){x.done=!x.done; x.doneAt=x.done?Date.now():null; commit()}} else toggleSub(b.dataset.id,b.dataset.s)};
 ACT.subs=b=>{const id=b.dataset.id; openSubs.has(id)?openSubs.delete(id):openSubs.add(id); render()};
 ACT.planToday=b=>{const t=S.tasks.find(x=>x.id===b.dataset.id); if(!t) return; pushUndo(); t.plan=today(); commit(); toast("Додано на сьогодні",true)};
 ACT.planMissed=()=>{pushUndo(); const t=today(); let n=0; S.tasks.forEach(x=>{if(!x.done&&course(x.courseId)&&!course(x.courseId).archived&&((x.plan&&x.plan<t)||(!x.sup&&effDue(x)&&effDue(x)<t&&!(x.plan&&x.plan>=t)))&&!x.sup){x.plan=t;n++}}); commit(); toast(`Перенесено на сьогодні: ${n}`,true)};
@@ -962,13 +994,19 @@ ACT.addModule=b=>{pushUndo(); const m=mondayOf(b.dataset.d); const add=[0,1,2,3,
 ACT.delModule=b=>{pushUndo(); const a=b.dataset.a, z=b.dataset.b; S.settings.modules=S.settings.modules.filter(d=>d<a||d>z); commit(); toast("Модульний тиждень прибрано",true)};
 ACT.goDay;
 
-/* ---------- timer ---------- */
+/* ---------- timer + focus mode ---------- */
+let focusOpen=false, focusDone=null;
 ACT.startT=b=>{const id=b.dataset.id, t=S.tasks.find(x=>x.id===id); if(!t) return; if(S.active&&actItem()&&!(S.active.kind==="task"&&S.active.id===id)){toast("Спочатку зупини «"+actItem().title+"»"); return}
-  S.active={kind:"task",id,start:Date.now()}; commit()};
+  if(!S.active) S.active={kind:"task",id,start:Date.now()}; focusDone=null; focusOpen=true; commit()};
+function saveSession(){const a=S.active, it=actItem(); if(!a||!it) return 0; const ms=Date.now()-a.start; if(ms>=30000){S.sessions=S.sessions||[]; S.sessions.push({id:uid(),k:a.kind,ref:a.id,title:it.title,cid:it.courseId||"",s:a.start,e:a.start+ms,ms,r:null,n:""})} return ms}
 ACT.stopT=()=>ACT.finishT();
-ACT.finishT=()=>{const a=S.active, it=actItem(); if(!a||!it){S.active=null; commit(); return}; const ms=Date.now()-a.start;
-  if(ms<30000){pushUndo(); S.active=null; commit(); toast("Сесія коротша за 30 с, не збережено",true); return}
-  pushUndo(); S.sessions=S.sessions||[]; S.sessions.push({id:uid(),k:a.kind,ref:a.id,title:it.title,cid:it.courseId||"",s:a.start,e:a.start+ms,ms,r:null,n:""}); S.active=null; commit(); toast(`Збережено сесію: ${Math.max(1,Math.round(ms/60000))} хв`,true)};
+ACT.finishT=()=>{const a=S.active; focusOpen=false; if(!a||!actItem()){S.active=null; commit(); return}; pushUndo(); const ms=saveSession(); S.active=null; commit(); toast(ms<30000?"Сесія коротша за 30 с, не збережено":`Збережено сесію: ${Math.max(1,Math.round(ms/60000))} хв`,true)};
+ACT.openFocus=()=>{if(S.active&&actItem()){focusDone=null; focusOpen=true; render()}};
+ACT.closeFocus=()=>{focusOpen=false; render()};
+ACT.completeFocus=()=>{const t=actItem(); if(!t||!S.active) return; pushUndo(); const ms=saveSession(); S.active=null; focusDone={title:t.title,ms}; completeTask(t.id,null);
+  setTimeout(()=>{focusDone=null; focusOpen=false; render()},2400)};
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-form=fsub]"); if(!f) return; e.preventDefault(); const t=actItem(), i=f.querySelector("input"); if(!t||!i.value.trim()) return;
+  pushUndo(); t.subs=subsOf(t); t.subs.push({id:uid(),t:i.value.trim(),done:false}); i.value=""; commit()});
 ACT.editSes=b=>{const x=(S.sessions||[]).find(s=>s.id===b.dataset.id); if(!x) return; formCtx={id:x.id};
   openSheet(`${sheetHead("Сесія")}<div class="shb">${fld("Назва",inp("f_title",x.title))}<div class="fr">${fld("Хвилин",`<input class="in" type="number" min="1" id="f_min" value="${Math.round(x.ms/60000)}">`)}${fld("Нотатка",inp("f_note",x.n||""))}</div></div>${sheetFoot("saveSes",delBtn("delSes",x.id))}`)};
 ACT.saveSes=()=>{const x=S.sessions.find(s=>s.id===formCtx.id); if(!x) return; pushUndo(); closeSheet(); x.title=val("f_title")||x.title; x.ms=Math.max(1,parseInt($("f_min").value,10)||1)*60000; x.e=x.s+x.ms; x.n=val("f_note"); commit(); toast("Збережено",true)};
