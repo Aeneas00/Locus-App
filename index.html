@@ -590,6 +590,20 @@ html[data-vs="3"] .rdt.on,html[data-vs="4"] .rdt.on,html[data-vs="5"] .rdt.on{st
 .rdr{fill:var(--vc);stroke:none}.rdh{fill:var(--vh1);display:none}.rdk{fill:#fff}
 html:not([data-vs="0"]) .rdh{display:inline}html[data-vs="0"] .rdr{fill:var(--ink)}html[data-vs="0"] .rdk{fill:var(--bg)}
 @media (prefers-reduced-motion:reduce){.gr,.rdsw{animation:none!important}}
+
+/* tasks tab, types, points */
+.ty{font-style:normal;font-size:10.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--tc) 16%,transparent);color:var(--tc);margin-left:6px}
+.pb{font-style:normal;font-size:11px;font-weight:600;color:var(--mut);margin-left:6px}
+.chip.on{background:var(--btn);color:var(--btnt)}
+.tfc{margin-bottom:12px}.tfn{font-size:13px;color:var(--mut);margin:0 2px 14px}.tfn b{color:var(--ink);font-weight:600}
+.tdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:9px;vertical-align:-1px}
+.okc{color:var(--ink)}.ok{margin-left:auto;display:inline-flex;color:var(--ink)}
+.cd .lab.cn{display:flex;align-items:center;gap:8px}
+.g3{margin-top:12px}[data-k=sum]{margin-bottom:0}
+.seg[data-k=ctab]{margin-bottom:14px}
+form.addrow{display:flex;gap:8px;margin-top:10px}form.addrow .in{flex:1}
+.hd .acts.r{justify-content:flex-end!important;gap:6px}
+@media (max-width:760px){.hd .acts.r{width:auto!important}}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -695,6 +709,7 @@ function normalize(s){
   delete s.settings.intervals;
   s.vine=Object.assign({stage:0,last:"",notice:null,t:0},s.vine&&typeof s.vine==="object"?s.vine:{}); s.vine.stage=clamp(Math.round(+s.vine.stage)||0,0,5); if(typeof s.vine.last!=="string") s.vine.last=""; s.vine.t=Math.max(0,Math.round(+s.vine.t)||0);
   if(!Array.isArray(s.events)) s.events=[];
+  if(!Array.isArray(s.types)||!s.types.length) s.types=[{id:"ty_essay",name:"Есе",color:COLORS[3]},{id:"ty_test",name:"Тест",color:COLORS[4]},{id:"ty_proto",name:"Протокол",color:COLORS[0]}];
   if(!Array.isArray(s.sessions)) s.sessions=[]; {const cut=Date.now()-183*864e5; s.sessions=s.sessions.filter(x=>x&&x.e>=cut).slice(-800)}
   if(s.active&&!(s.active.kind&&s.active.id&&s.active.start)) s.active=null;
   if(!Array.isArray(s.tags)||!s.tags.length) s.tags=[{id:"sup",name:"Супервізія",color:"#5F9447"},{id:"mod",name:"Модуль",color:"#C98F25"},{id:"evt",name:"Подія",color:"#4F7FB0"}];
@@ -862,6 +877,7 @@ setInterval(vineTick,5*60*1000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible") vineTick()});
 /* ---------- domain ---------- */
 const course=id=>S.courses.find(c=>c.id===id);
+const typeOf=id=>id?(S.types||[]).find(x=>x.id===id)||null:null;
 const activeCourses=()=>S.courses.filter(c=>!c.archived).sort((a,b)=>((a.ord??1e6)-(b.ord??1e6))||((a.createdAt||0)-(b.createdAt||0)));
 function cycle(){
   const t=today(), mods=[...new Set(S.settings.modules)].filter(Boolean).sort();
@@ -974,7 +990,8 @@ function uncompleteSup(t){t.done=false;t.doneAt=null;if(t.xpGot) takeXP(t.xpGot,
 function dueMigrate(){const nx=cycle().next; if(!nx) return; let ch=false; S.tasks.forEach(t=>{if(t.kind==="task"&&!t.done&&!t.due&&!t.noDue&&!t.sup){t.due=nx; ch=true}}); }
 function effDue(t){return t.noDue?"":(t.due||cycle().next||"")}
 function gradeOf(c){const g=c.grading||{type:"",parts:[]};const parts=g.parts||[];
-  const alloc=parts.reduce((a,x)=>a+(+x.max||0),0), got=parts.reduce((a,x)=>a+(x.got==null?0:+x.got),0), pending=parts.reduce((a,x)=>a+(x.got==null?(+x.max||0):0),0);
+  const it=[...S.tasks.filter(x=>x.courseId===c.id&&!x.sup),...S.books.filter(x=>x.courseId===c.id)].filter(x=>+x.max>0);
+  const alloc=parts.reduce((a,x)=>a+(+x.max||0),0)+it.reduce((a,x)=>a+(+x.max||0),0), got=parts.reduce((a,x)=>a+(x.got==null?0:+x.got),0)+it.reduce((a,x)=>a+(x.pts==null?0:+x.pts),0), pending=parts.reduce((a,x)=>a+(x.got==null?(+x.max||0):0),0)+it.reduce((a,x)=>a+(x.pts==null?(+x.max||0):0),0);
   const total=Math.max(1,+g.total||100); return {type:g.type||"",parts,alloc,got,pending,total}}
 function modRun(d){const M=new Set(S.settings.modules); if(!M.has(d)) return null; let a=d,b=d; while(M.has(addDays(a,-1))) a=addDays(a,-1); while(M.has(addDays(b,1))) b=addDays(b,1); return [a,b]}
 function modRuns(){const mods=[...new Set(S.settings.modules)].filter(Boolean).sort(), runs=[]; for(const d of mods){const r=runs[runs.length-1]; if(r&&addDays(r[1],1)===d) r[1]=d; else runs.push([d,d])} return runs}
@@ -990,9 +1007,10 @@ const libBooks=cid=>{const l=S.books.filter(b=>cid==="_personal"?(!b.courseId||!
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.1.0";
+const LOCUS_BUILD="2.2.0";
 const $=id=>document.getElementById(id);
 const IC={
+ list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
  sun:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
  courses:'<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
  plan:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
@@ -1009,7 +1027,7 @@ const IC={
 const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||""}</svg>`;
 const MK=["●","■","▲","◆","○","□","◇","△"];
 const mkOf=c=>{const i=Math.max(0,S.courses.findIndex(x=>c&&x.id===c.id));return `<span class="mk" style="--cc:${c?c.color:"#999"}"><b>${MK[i%8]}</b></span>`};
-const TABS=[["today","Сьогодні","sun"],["courses","Курси","courses"],["plan","Календар","plan"],["library","Бібліотека","library"]];
+const TABS=[["today","Сьогодні","sun"],["tasks","Завдання","list"],["courses","Курси","courses"],["plan","Календар","plan"],["library","Бібліотека","library"]];
 const REDUCE=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- look ---------- */
@@ -1124,12 +1142,12 @@ const rel=n=>n<0?`${-n} ${pl(-n,"день","дні","днів")} тому`:n===0
 
 function rowT(t,o={}){
   const c=course(t.courseId), ed=effDue(t), n=ed?diffDays(ed,today()):null, od=!t.done&&n!=null&&n<0&&!t.sup&&o.od!==false, ss=subsOf(t), sd=ss.filter(x=>x.done).length, run=S.active&&S.active.kind==="task"&&S.active.id===t.id;
-  const tag=t.sup?"Супервізія":"";
-  const right=t.done?"Виконано":od?`<span class="red">Прострочено · ${fmtS(ed)}</span>`:o.right!==undefined?o.right:(t.plan&&t.plan>today()?"План · "+fmtS(t.plan):ed?(n===0?"Сьогодні":n===1?"Завтра":fmtS(ed)):"Без дедлайну");
+  const tag=t.sup?"Супервізія":"", ty=typeOf(t.type), pt=t.max>0?`${t.pts==null?"—":fmtN(t.pts)}/${fmtN(t.max)} б.`:"";
+  const right=t.done?(pt||"Виконано"):od?`<span class="red">Прострочено · ${fmtS(ed)}</span>`:o.right!==undefined?o.right:(t.plan&&t.plan>today()?"План · "+fmtS(t.plan):ed?(n===0?"Сьогодні":n===1?"Завтра":fmtS(ed)):"Без дедлайну");
   return `<div class="cd row${od?" od":""}${t.done?" dn":""}${run?" run":""}" data-k="t${t.id}">
    <button class="tg${t.done?" on":""}" data-act="done" data-id="${t.id}" aria-label="${t.done?"Повернути в роботу":"Виконано"}"><i></i></button>
    <div class="rbd"><button class="tt" data-act="editTask" data-id="${t.id}">${esc(t.title)}</button>
-    <div class="sub">${mkOf(c)}<span>${esc(c?c.name:"")}</span>${tag?`<em>${tag}</em>`:""}${ss.length?`<button class="lnk" data-act="subs" data-id="${t.id}">${sd}/${ss.length}</button>`:""}</div>
+    <div class="sub">${mkOf(c)}<span>${esc(c?c.name:"")}</span>${tag?`<em>${tag}</em>`:""}${ty?`<em class="ty" style="--tc:${ty.color}">${esc(ty.name)}</em>`:""}${!t.done&&pt?`<em class="pb">${pt}</em>`:""}${ss.length?`<button class="lnk" data-act="subs" data-id="${t.id}">${sd}/${ss.length}</button>`:""}</div>
     ${ss.length&&!t.done&&sd?bar(sd/ss.length,"sm"):""}
     ${openSubs.has(t.id)?`<div class="subs">${ss.map(x=>`<label class="sbr${x.done?" dn":""}" data-k="s${x.id}"><input type="checkbox" data-act="sub" data-id="${t.id}" data-s="${x.id}" ${x.done?"checked":""}><i></i><span>${esc(x.t)}</span></label>`).join("")}</div>`:""}
    </div>
@@ -1141,53 +1159,51 @@ function ring(f){let s="";for(let i=0;i<60;i++){const a=i/60*6.2832-1.5708;s+=`<
 
 /* ---------- Today ---------- */
 function todayView(){
-  const t=today(), all=baseTasks();
-  const list=all.filter(x=>x.plan===t||(effDue(x)===t&&!(x.plan&&x.plan>t)&&(!x.done||(x.doneAt&&d2s(new Date(x.doneAt))===t))));
-  const ids=new Set(list.map(x=>x.id));
-  const missed=all.filter(x=>!x.done&&!ids.has(x.id)&&((x.plan&&x.plan<t)||(!x.sup&&effDue(x)&&effDue(x)<t&&!(x.plan&&x.plan>=t)))).sort((a,b)=>{const p=y=>y.plan&&y.plan<t?y.plan:effDue(y);return p(a)<p(b)?-1:1});
-  const mset=new Set(missed.map(x=>x.id));
-  const later=all.filter(x=>!x.done&&!ids.has(x.id)&&!mset.has(x.id)&&x.kind==="task"&&!x.sup&&!x.plan).sort(byDue).slice(0,5);
+  const t=today(), list=todayList();
   const open=list.filter(x=>!x.done).sort((a,b)=>(a.done-b.done)||byDue(a,b)), done=list.filter(x=>x.done);
-  const n=list.length, d=done.length, cy=cycle(), P=modProgress(), left=Math.max(0,P.n-P.d), nx=cy.next, days=nx?diffDays(nx,t):null;
+  const n=list.length, d=done.length;
   const sd=[...new Set(S.tueDates||[])].filter(x=>x>=t&&(S.tue[x]||{}).s!=="off").sort()[0];
   const loans=activeLoans().filter(b=>loanState(b)==="over"||loanState(b)==="soon");
   const nxt=[];
   if(sd) nxt.push(`<button class="nx" data-act="goDay" data-d="${sd}"><b>Супервізія</b><span>${sd===t?"сьогодні":fmtS(sd)+" · "+rel(diffDays(sd,t))}</span></button>`);
   loans.forEach(b=>nxt.push(`<button class="nx${loanState(b)==="over"?" red":""}" data-act="goBook" data-id="${b.id}"><b>Повернути «${esc(b.title)}»</b><span>${fmtS(b.loan.due)} · ${rel(diffDays(b.loan.due,t))}</span></button>`));
-  const ses=(S.sessions||[]).filter(x=>d2s(new Date(x.s))===t), mins=Math.round(ses.reduce((a,x)=>a+x.ms,0)/60000);
+  const ses=(S.sessions||[]).filter(x=>d2s(new Date(x.s))===t), mins=Math.round(ses.reduce((a,x)=>a+x.ms,0)/60000), tm=mins>=60?`${Math.floor(mins/60)} год ${mins%60} хв`:`${mins} хв`;
   return `<div class="hd"><div>${lab("Сьогодні")}<h1>${fmtL(t)}</h1></div></div>
   <div class="g2h" data-k="top"><div class="cd rcard" data-k="ring"><svg width="132" height="132" viewBox="0 0 140 140" class="rsvg">${ring(n?d/n:0)}<text x="70" y="76" text-anchor="middle" class="rn">${d}/${n}</text><text x="70" y="94" text-anchor="middle" class="rs">ВИКОНАНО</text></svg>
-   <div class="rinfo">${lab("До модуля")}<div class="big">${nx?left:"—"}</div><div class="lab s">${nx?`${pl(left,"завдання","завдання","завдань")} · ${days} ${pl(days,"день","дні","днів")}`:"Додай модульний тиждень у календарі"}</div>${nx?bar(P.f):""}</div></div>
+   <div class="rinfo">${lab("Витрачено сьогодні")}<div class="big">${mins?tm:"0 хв"}</div><div class="lab s">${n?(n-d?`Лишилось ${n-d} ${pl(n-d,"завдання","завдання","завдань")}`:"Усе на сьогодні зроблено"):"На сьогодні нічого не заплановано"}</div>${bar(n?d/n:0)}</div></div>
    <div class="cd ncard" data-k="next">${lab("Далі")}${nxt.length?nxt.join(""):`<div class="muted">Найближчих супервізій і повернень книг немає.</div>`}</div></div>
-  ${missed.length?`<section data-k="missed"><div class="sh"><div class="lab red">Пропущені · ${missed.length}</div><button class="lnk" data-act="planMissed">Запланувати на сьогодні</button></div>${missed.map(x=>rowT(x)).join("")}</section>`:""}
-  <section data-k="list"><div class="sh">${lab("На сьогодні")}<button class="pl g sm" data-act="addTask" data-plan="${t}">${ic("edit",14)}З деталями</button></div>
+  <section data-k="list"><div class="sh">${lab("На сьогодні")}<div class="acts"><button class="pl g sm" data-act="openTake">Взяти ще</button><button class="pl g sm" data-act="addTask" data-plan="${t}">${ic("edit",14)}З деталями</button></div></div>
    <form class="cd qa" data-form="qa" data-k="qa"><input class="in" id="qa_t" value="${esc(qaT)}" placeholder="Нове завдання. Enter, щоб додати" autocomplete="off"><select class="in" id="qa_c" aria-label="Курс">${activeCourses().map(c=>`<option value="${c.id}"${(qaC||S.settings.lastCourse)===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select><input class="in" type="date" id="qa_d" value="${qaD}" aria-label="Дедлайн"><button class="pl" type="submit" aria-label="Додати">${ic("plus",16)}</button></form>
    ${open.map(x=>rowT(x)).join("")}${done.map(x=>rowT(x)).join("")}
-   ${n?"":`<div class="empty" data-k="empty"><b>Нічого не заплановано</b><span>Додай завдання або візьми одне з нижчого списку.</span></div>`}</section>
-  ${later.length?`<section data-k="later"><div class="sh">${lab("Можна взяти наперед")}</div>${later.map(x=>rowT(x,{add:true,right:ed(x)})).join("")}</section>`:""}
-  ${ses.length?`<section data-k="ses"><div class="sh">${lab("Сьогодні в роботі")}<span class="lab">${mins} хв</span></div>${ses.map(x=>`<div class="cd row sm" data-k="se${x.id}"><div class="rbd"><b>${esc(x.title)}</b><div class="sub">${new Date(x.s).toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"})} · ${Math.round(x.ms/60000)} хв${x.n?" · "+esc(x.n):""}</div></div><button class="ib" data-act="editSes" data-id="${x.id}" aria-label="Редагувати">${ic("edit",15)}</button></div>`).join("")}</section>`:""}`}
+   ${n?"":`<div class="empty" data-k="empty"><b>Нічого не заплановано</b><span>Додай завдання або натисни «Взяти ще».</span></div>`}</section>
+  ${ses.length?`<section data-k="ses"><div class="sh">${lab("Сьогодні в роботі")}<span class="lab">${tm}</span></div>${ses.map(x=>`<div class="cd row sm" data-k="se${x.id}"><div class="rbd"><b>${esc(x.title)}</b><div class="sub">${new Date(x.s).toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"})} · ${Math.round(x.ms/60000)} хв${x.n?" · "+esc(x.n):""}</div></div><button class="ib" data-act="editSes" data-id="${x.id}" aria-label="Редагувати">${ic("edit",15)}</button></div>`).join("")}</section>`:""}`}
 const ed=x=>{const e=effDue(x);return e?fmtS(e)+" · "+rel(diffDays(e,today())):"Без дедлайну"};
+function todayList(){const t=today(); return baseTasks().filter(x=>x.plan===t||(effDue(x)===t&&!(x.plan&&x.plan>t)&&(!x.done||(x.doneAt&&d2s(new Date(x.doneAt))===t))))}
 
 /* ---------- Courses ---------- */
-function courseCard(c){const G=gradeOf(c), P=modProgress(c.id);
-  return `<div class="cd hv" data-k="c${c.id}" data-act="openCourse" data-id="${c.id}" role="button" tabindex="0"><div class="lab cn">${mkOf(c)}<span>${esc(c.name)}</span></div>
-   <div class="pts">${G.parts.length?`${fmtN(G.got)}<small> / ${G.total}</small>`:`<small>Бали не налаштовано</small>`}</div>${bar(G.parts.length?G.got/G.total:0)}
-   <div class="lab s mt">${P.n?`До модуля ${P.d}/${P.n}`:"Немає завдань"}</div></div>`}
+let cTab="act";
+const cCount=c=>{const ts=S.tasks.filter(x=>x.courseId===c.id&&x.kind==="task"&&!x.sup); return {d:ts.filter(x=>x.done).length,n:ts.length}};
+function courseCard(c){const G=gradeOf(c), K=cCount(c), cl=c.archived;
+  return `<div class="cd hv" data-k="c${c.id}" data-act="openCourse" data-id="${c.id}" role="button" tabindex="0"><div class="lab cn">${mkOf(c)}<span>${esc(c.name)}</span>${cl?`<span class="ok">${ic("check",14)}</span>`:""}</div>
+   <div class="pts${cl?" okc":""}">${fmtN(G.got)}<small> / ${G.total} балів</small></div>${bar(G.got/G.total)}
+   <div class="lab s mt">${cl?"Закрито"+(c.closedAt?" "+fmtS(c.closedAt):""):K.n?`Здано ${K.d} з ${K.n}`:"Немає завдань"}</div></div>`}
 function coursesView(){
   if(openCourse&&course(openCourse)) return courseDetail(course(openCourse));
-  const act=activeCourses(), arch=S.courses.filter(c=>c.archived);
-  return `<div class="hd"><div>${lab("Курси")}<h1>Оцінки</h1></div><button class="pl" data-act="addCourse">${ic("plus",14)}Курс</button></div>
-  ${act.length?`<div class="g3" data-k="grid">${act.map(courseCard).join("")}</div>`:`<div class="empty" data-k="e"><b>Курсів поки немає</b><span>Створи перший курс і задай складові балів.</span><button class="pl" data-act="addCourse">${ic("plus",14)}Курс</button></div>`}
-  ${arch.length?`<section data-k="arch"><div class="sh">${lab("Архів")}</div>${arch.map(c=>`<div class="cd row sm" data-k="a${c.id}"><div class="rbd"><b>${esc(c.name)}</b></div><button class="pl g sm" data-act="unarchive" data-id="${c.id}">Повернути</button><button class="ib" data-act="editCourse" data-id="${c.id}" aria-label="Редагувати">${ic("edit",15)}</button></div>`).join("")}</section>`:""}`}
+  const act=activeCourses(), arch=S.courses.filter(c=>c.archived), L=cTab==="closed"?arch:act;
+  const sum=L.reduce((a,c)=>{const G=gradeOf(c); a.g+=G.got; a.t+=G.total; return a},{g:0,t:0});
+  return `<div class="hd"><div>${lab("Курси")}<h1>Бали</h1></div><button class="pl" data-act="addCourse">${ic("plus",14)}Курс</button></div>
+  <div class="seg" data-k="ctab"><button class="${cTab==="act"?"on":""}" data-act="cTab" data-v="act">Активні ${act.length}</button><button class="${cTab==="closed"?"on":""}" data-act="cTab" data-v="closed">Закриті ${arch.length}</button></div>
+  ${L.length?`<div class="cd" data-k="sum">${lab(cTab==="closed"?"Балів у закритих курсах":"Усього балів")}<div class="pts${cTab==="closed"?" okc":""}">${fmtN(sum.g)}<small> / ${sum.t}</small></div>${bar(sum.t?sum.g/sum.t:0)}</div>
+  <div class="g3" data-k="grid">${L.map(courseCard).join("")}</div>`:`<div class="empty" data-k="e"><b>${cTab==="closed"?"Закритих курсів ще немає":"Курсів поки немає"}</b><span>${cTab==="closed"?"Курс закривається на його сторінці.":"Створи перший курс."}</span>${cTab==="closed"?"":`<button class="pl" data-act="addCourse">${ic("plus",14)}Курс</button>`}</div>`}`}
 function courseDetail(c){
-  const G=gradeOf(c), P=modProgress(c.id), ts=S.tasks.filter(x=>x.courseId===c.id&&x.kind==="task"), op=ts.filter(x=>!x.done).sort(byDue), dn=ts.filter(x=>x.done).sort((a,b)=>b.doneAt-a.doneAt);
+  const G=gradeOf(c), ts=S.tasks.filter(x=>x.courseId===c.id&&x.kind==="task"), op=ts.filter(x=>!x.done).sort(byDue), dn=ts.filter(x=>x.done).sort((a,b)=>b.doneAt-a.doneAt);
   const bks=S.books.filter(b=>b.courseId===c.id), sd=showDoneC.has(c.id);
-  return `<div class="hd"><div><button class="lnk back" data-act="closeCourse">${ic("chevL",14)}Усі курси</button><h1>${mkOf(c)} ${esc(c.name)}</h1></div><div class="acts"><button class="pl g" data-act="editCourse" data-id="${c.id}">${ic("edit",14)}Змінити</button>${c.archived?"":`<button class="pl g" data-act="archive" data-id="${c.id}">${ic("archive",14)}В архів</button>`}</div></div>
-  <div class="g2h"><div class="cd" data-k="marks"><div class="sh"><div class="pts">${fmtN(G.got)}<small> / ${G.total} балів</small></div><span class="lab">${G.parts.length?Math.round(G.got/G.total*100)+"%":""}</span></div>${bar(G.got/G.total)}
+  return `<div class="hd"><div><button class="lnk back" data-act="closeCourse">${ic("chevL",14)}Усі курси</button><h1>${mkOf(c)} ${esc(c.name)}</h1></div><div class="acts"><button class="pl g" data-act="editCourse" data-id="${c.id}">${ic("edit",14)}Змінити</button>${c.archived?`<button class="pl g" data-act="unarchive" data-id="${c.id}">Повернути в активні</button>`:`<button class="pl g" data-act="archive" data-id="${c.id}">${ic("check",14)}Закрити курс</button>`}</div></div>
+  <div class="g2h"><div class="cd" data-k="marks"><div class="sh"><div class="pts">${fmtN(G.got)}<small> / ${G.total} балів</small></div><span class="lab">${G.got?Math.round(G.got/G.total*100)+"%":""}</span></div>${bar(G.got/G.total)}
     <div class="parts">${G.parts.map(x=>`<label class="part" data-k="p${x.id}"><span>${esc(x.name)}</span><span class="lab">макс. ${fmtN(x.max)}</span><input class="in sc gs" type="number" inputmode="decimal" min="0" max="${x.max}" step="0.5" data-c="${c.id}" data-p="${x.id}" value="${x.got==null?"":x.got}" placeholder="—"></label>`).join("")}</div>
-    ${G.parts.length?`<div class="lab s mt">${G.pending?`Ще не отримано: ${fmtN(G.pending)} балів`:"Усі складові отримано"}${G.alloc!==G.total?` · розподілено ${fmtN(G.alloc)} з ${G.total}`:""}</div>`:`<div class="muted">Додай складові: Модуль 1, Есе, Екзамен тощо.</div>`}
-    <button class="pl g mt" data-act="setupMarks" data-id="${c.id}">${G.parts.length?"Змінити складові":"Налаштувати бали"}</button></div>
-   <div class="cd" data-k="mod">${lab("До модуля")}<div class="big">${P.n?P.n-P.d:"—"}</div><div class="lab s">${P.n?`${P.d} з ${P.n} виконано`:"Немає завдань до модуля"}</div>${P.n?bar(P.f):""}</div></div>
+    ${G.alloc?`<div class="lab s mt">${G.pending?`Ще не отримано: ${fmtN(G.pending)} балів`:"Усі бали отримано"}${G.alloc!==G.total?` · розподілено ${fmtN(G.alloc)} з ${G.total}`:""}</div>`:`<div class="muted">Бали ставляться у формі завдання чи книги. Тут можна змінити максимум за курс.</div>`}
+    <button class="pl g mt" data-act="setupMarks" data-id="${c.id}">Максимум і складові</button></div>
+   <div class="cd" data-k="mod">${lab("Здано")}<div class="big">${dn.length}/${ts.length}</div><div class="lab s">${ts.length-dn.length?`Лишилось ${ts.length-dn.length}`:ts.length?"Усе здано":"Немає завдань"}</div>${ts.length?bar(dn.length/ts.length):""}</div></div>
   <section data-k="tasks"><div class="sh">${lab("Завдання")}<button class="pl sm" data-act="addTask" data-course="${c.id}">${ic("plus",14)}Завдання</button></div>
    ${op.map(x=>rowT(x)).join("")||`<div class="empty sm" data-k="eo"><span>Відкритих завдань немає.</span></div>`}
    ${dn.length?`<button class="lnk" data-act="toggleDone" data-id="${c.id}">${sd?"Сховати виконані":`Виконані · ${dn.length}`}</button>`:""}${sd?dn.map(x=>rowT(x)).join(""):""}</section>
@@ -1208,7 +1224,7 @@ function planView(){
   const mname=new Date(y,m-1,1).toLocaleDateString("uk-UA",{month:"long",year:"numeric"});
   return `<div class="hd"><div>${lab("Календар")}<h1>${mname}</h1></div><div class="acts"><button class="ib" data-act="calNav" data-n="-1" aria-label="Попередній місяць">${ic("chevL")}</button><button class="pl g sm" data-act="calToday">Сьогодні</button><button class="ib" data-act="calNav" data-n="1" aria-label="Наступний місяць">${ic("chevR")}</button></div></div>
   <div class="g2c"><div class="cd" data-k="cal"><div class="wk">${["Пн","Вт","Ср","Чт","Пт","Сб","Нд"].map(x=>`<div class="lab">${x}</div>`).join("")}</div><div class="cells">${cells.join("")}</div>
-   <div class="legend"><span><i class="lm"></i>Модульний тиждень</span><span><i class="ld"></i>Є завдання чи подія</span></div></div>
+   <div class="legend"><span><i class="ld"></i>Є завдання чи подія</span></div></div>
    <div class="dp" data-k="dp"><div class="sh">${lab(fmtL(calDay))}<span class="lab">${rel(diffDays(calDay,t))}</span></div>
     ${I.md?`<div class="cd row sm" data-k="mdn"><div class="rbd"><b>Модульний тиждень</b></div></div>`:""}
     ${I.sup?`<div class="cd row sm" data-k="supn"><div class="rbd"><b>Супервізія</b></div><button class="pl g sm" data-act="supOff" data-d="${calDay}">Прибрати</button></div>`:""}
@@ -1216,8 +1232,8 @@ function planView(){
     ${I.ev.map(e=>`<div class="cd row sm" data-k="e${e.id}"><div class="rbd"><button class="tt" data-act="editEvent" data-id="${e.id}">${esc(e.title)}</button><div class="sub"><span class="tgn">${esc(tagOf(e.tag).name)}</span>${e.time?" · "+e.time:""}${e.note?" · "+esc(e.note):""}</div></div></div>`).join("")}
     ${I.ln.map(b=>`<div class="cd row sm" data-k="l${b.id}"><div class="rbd"><b>Повернути «${esc(b.title)}»</b><div class="sub">${esc(b.loan.lib||"Бібліотека")}</div></div><button class="pl g sm" data-act="returnBook" data-id="${b.id}">Повернув</button></div>`).join("")}
     ${!(I.ts.length+I.rv.length+I.ev.length+I.ln.length)&&!I.md&&!I.sup?`<div class="empty sm" data-k="ed"><span>У цей день нічого немає.</span></div>`:""}
-    <div class="addrow" data-k="adds"><button class="pl sm" data-act="addTask" data-plan="${calDay}">${ic("plus",14)}Завдання</button><button class="pl g sm" data-act="addEvent" data-d="${calDay}">${ic("plus",14)}Подія</button><button class="pl g sm" data-act="supOn" data-d="${calDay}" ${I.sup?"hidden":""}>Супервізія</button><button class="pl g sm" data-act="addModule" data-d="${calDay}">Модульний тиждень</button></div>
-    ${runs.length?`<div class="sh mt">${lab("Модульні тижні")}</div><div class="chips" data-k="runs">${runs.map(r=>`<button class="chip" data-act="delModule" data-a="${r[0]}" data-b="${r[1]}" title="Видалити">${fmtS(r[0])}${r[0]!==r[1]?" – "+fmtS(r[1]):""}${ic("x",12)}</button>`).join("")}</div>`:""}</div></div>`}
+    <div class="addrow" data-k="adds"><button class="pl sm" data-act="addTask" data-plan="${calDay}">${ic("plus",14)}Завдання</button><button class="pl g sm" data-act="addEvent" data-d="${calDay}">${ic("plus",14)}Подія</button><button class="pl g sm" data-act="supOn" data-d="${calDay}" ${I.sup?"hidden":""}>Супервізія</button></div>
+</div></div>`}
 
 /* ---------- Library ---------- */
 const bookPct=b=>b.status==="done"?1:b.total?clamp((b.page||0)/b.total,0,1):0;
@@ -1239,7 +1255,7 @@ function libraryView(){
   ${all.length?"":`<div class="empty" data-k="e"><b>${S.books.length?"Нічого не знайдено":"Книг поки немає"}</b><span>${S.books.length?"Спробуй іншу назву.":"Додай першу книгу або статтю."}</span></div>`}`}
 
 /* ---------- shell, render ---------- */
-function viewHTML(){return view==="settings"?settingsView():view==="today"?todayView():view==="courses"?coursesView():view==="plan"?planView():libraryView()}
+function viewHTML(){return view==="settings"?settingsView():view==="today"?todayView():view==="tasks"?tasksView():view==="courses"?coursesView():view==="plan"?planView():libraryView()}
 function buildNav(){const h=TABS.map(([k,n,i])=>`<button class="nv" data-act="nav" data-v="${k}" data-k="${k}" aria-label="${n}"><span class="nvi">${ic(i,21)}</span><span class="nvl">${n}</span></button>`).join("");
   $("rail").innerHTML=`<div class="logo">L</div>${h}<div class="sp"></div><button class="nv" data-v="settings" data-act="settings" aria-label="Налаштування" title="Налаштування"><span class="nvi">${ic("settings",22)}</span><span class="nvl">Налашт.</span></button>`;
   $("bnav").innerHTML=h+`<button class="nv" data-v="settings" data-act="settings" aria-label="Налаштування"><span class="nvi">${ic("settings",22)}</span><span class="nvl">Налашт.</span></button>`}
@@ -1247,10 +1263,10 @@ function render(){
   if(document.body.classList.contains("locked")) return;
   dueMigrate(); try{ensureSup()}catch(e){}
   document.querySelectorAll(".nv[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
-  const key=view+":"+(view==="courses"?(openCourse||""):"")+":"+(view==="plan"?calMonth:"")+(view==="settings"?setSec:"");
+  const key=view+":"+(view==="courses"?(openCourse||"")+cTab:"")+":"+(view==="plan"?calMonth:"")+(view==="settings"?setSec:"");
   const html=viewHTML();
   if(key!==lastKey){mount($("mn"),html); lastKey=key; window.scrollTo(0,0)} else patch($("mn"),html);
-  mountedOnce=true; setSync(); renderTimer(); renderFocus(); flushToasts(); vineApply(); vineSoon();
+  mountedOnce=true; setSync(); renderTimer(); renderFocus(); flushToasts(); vineApply(); vineSoon(); takeCheck();
 }
 function nav(v){if(v===view&&!openCourse&&v!=="settings") return; view=v; openCourse=null; render()}
 
@@ -1280,23 +1296,21 @@ function renderFocus(){const el=$("focus"), it=actItem();
   el.classList.add("open"); if(first||!el.querySelector(".fx")) mount(el,html,false); else patch(el,html)}
 
 /* ---------- settings view ---------- */
-const SECS=[["look","Вигляд","palette"],["study","Навчання","courses"],["sync","Синхронізація","cloud"],["data","Дані","database"],["acc","Акаунт","user"]];
+const SECS=[["look","Вигляд","palette"],["study","Навчання","courses"],["trash","Видалені","trash"],["sync","Синхронізація","cloud"],["data","Дані","database"],["acc","Акаунт","user"]];
 function settingsView(){
   const st=S.settings, m=st.mode2||"auto", bk=getBackups(), T=(S.trash||[]).slice().sort((a,b)=>b.at-a.at);
   const seg=(act,opts,cur)=>`<div class="seg">${opts.map(([k,n])=>`<button class="${k===cur?"on":""}" data-act="${act}" data-v="${k}">${n}</button>`).join("")}</div>`;
   const blk=(t,d,inner)=>`<div class="cd sb" data-k="b${t}"><div class="sbh"><b>${t}</b>${d?`<span class="muted">${d}</span>`:""}</div>${inner}</div>`;
   let body="";
   if(setSec==="look") body=blk("Режим","Авто підхоплює налаштування пристрою.",seg("setMode",[["auto","Авто"],["light","Світлий"],["dark","Темний"]],m));
-  if(setSec==="study"){const runs=modRuns();
-    body=blk("Модульні тижні","Від них рахується прогрес до модуля.",`<div class="chips">${runs.map(r=>`<button class="chip" data-act="delModule" data-a="${r[0]}" data-b="${r[1]}" title="Видалити">${fmtS(r[0])}${r[0]!==r[1]?" – "+fmtS(r[1]):""}${ic("x",12)}</button>`).join("")||`<span class="muted">Модульних тижнів ще немає.</span>`}</div><div class="addrow"><input class="in sd" type="date" id="mw_d"><button class="pl g sm" data-act="addModuleSet">${ic("plus",14)}Додати тиждень</button></div>`)
-     +blk("Курс для супервізій","Супервізії з'являються як завдання в цьому курсі.",`<select class="in" id="sup_c">${activeCourses().map(c=>`<option value="${c.id}"${(st.supCourse||(activeCourses()[0]||{}).id)===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select>`)}
+  if(setSec==="study") body=typesBlock(blk)+blk("Курс для супервізій","Супервізії з'являються як завдання в цьому курсі.",`<select class="in" id="sup_c">${activeCourses().map(c=>`<option value="${c.id}"${(st.supCourse||(activeCourses()[0]||{}).id)===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select>`);
   if(setSec==="sync") body=blk("Стан",syncMode==="cloud"?"Усе збережено в хмарі.":"Зараз дані лише на цьому пристрої.",`<div class="row2"><span>${syncMode==="cloud"?"Підключено":"Не підключено"}${lastSaved?"<small>Останнє збереження о "+new Date(lastSaved).toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"})+"</small>":""}</span><button class="pl g sm" data-act="syncNow">${ic("cloud",14)}Синхронізувати</button></div>`);
-  if(setSec==="data") body=blk("Недавно видалені",T.length+" шт. Зберігаються 30 днів.",T.length?T.slice(0,15).map(x=>`<div class="row2" data-k="tr${x.id}"><span>${esc(trashLabel(x))}<small>${({task:"завдання",book:"книга",course:"курс",event:"подія"})[x.kind]}</small></span><button class="pl g sm" data-act="restore" data-id="${x.id}">Відновити</button></div>`).join(""):`<div class="muted">Порожньо.</div>`)
-    +blk("Копії на цьому пристрої","Раз на день створюється автоматично, зберігається 14.",bk.slice(0,8).map((x,i)=>`<div class="row2"><span>${esc(x.label)}<small>${new Date(x.at).toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small></span><button class="pl g sm" data-act="restoreBk" data-i="${i}">Відновити</button></div>`).join("")||`<div class="muted">Копій ще немає.</div>`)
+  if(setSec==="data") body=blk("Копії на цьому пристрої","Раз на день створюється автоматично, зберігається 14.",bk.slice(0,8).map((x,i)=>`<div class="row2"><span>${esc(x.label)}<small>${new Date(x.at).toLocaleString("uk-UA",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</small></span><button class="pl g sm" data-act="restoreBk" data-i="${i}">Відновити</button></div>`).join("")||`<div class="muted">Копій ще немає.</div>`)
     +blk("Файл","Збережи всі дані у файл або завантаж з файлу.",`<div class="addrow"><button class="pl g sm" data-act="exportData">${ic("download",14)}Експорт</button><label class="pl g sm" for="imp">${ic("upload",14)}Імпорт</label><input type="file" id="imp" accept="application/json" hidden></div>`);
+  if(setSec==="trash") body=blk("Недавно видалені",T.length+" шт. Зберігаються 30 днів.",T.length?T.slice(0,15).map(x=>`<div class="row2" data-k="tr${x.id}"><span>${esc(trashLabel(x))}<small>${({task:"завдання",book:"книга",course:"курс",event:"подія"})[x.kind]}</small></span><button class="pl g sm" data-act="restore" data-id="${x.id}">Відновити</button></div>`).join(""):`<div class="muted">Порожньо.</div>`);
   if(setSec==="acc") body=blk("Акаунт",sbUser?esc(sbUser.email||""):"",`<button class="pl g red" data-act="logout">${ic("logout",14)}Вийти</button>`)+`<div class="lab s mt">Locus ${LOCUS_BUILD}</div>`;
   const cur=SECS.find(x=>x[0]===setSec);
-  return `<div class="hd"><div>${lab("Налаштування")}<h1>${cur[1]}</h1></div></div>
+  return `<div class="hd"><div>${lab("Налаштування")}<h1>${setSec==="trash"?"Недавно видалені":cur[1]}</h1></div></div>
   <div class="setg"><nav class="setn" data-k="nav">${SECS.map(([k,n,i])=>`<button class="sni${k===setSec?" on":""}" data-act="secGo" data-v="${k}">${ic(i,18)}<span>${n}</span></button>`).join("")}</nav><div class="setc" data-k="c${setSec}">${body}</div></div>`}
 
 /* ===================== Locus 2 · forms & actions ===================== */
@@ -1315,6 +1329,7 @@ const delBtn=(act,id)=>`<button class="pl g red" data-act="${act}" data-id="${id
 
 /* ---------- task ---------- */
 let formCtx={};
+const numOrNull=x=>{const s=String(x||"").trim().replace(",","."); return s===""?null:Math.max(0,parseFloat(s)||0)};
 const subRow=s=>`<div class="subr" data-sid="${esc(s.id||"")}" data-done="${s.done?1:0}"><i class="sbd${s.done?" on":""}"></i><input class="in" value="${esc(s.t||"")}" placeholder="Підпункт, Enter додає наступний" autocomplete="off"><button type="button" class="ib" data-act="rmSubRow" aria-label="Видалити підпункт">${ic("x",15)}</button></div>`;
 function addSubRow(after){const box=$("f_subs"); if(!box) return; const tpl=document.createElement("template"); tpl.innerHTML=subRow({}); const r=tpl.content.firstElementChild; if(after&&after.nextSibling) box.insertBefore(r,after.nextSibling); else box.appendChild(r); if(!REDUCE) r.classList.add("enter"); r.querySelector("input").focus(); return r}
 ACT.addSubRow=()=>addSubRow(null);
@@ -1332,8 +1347,10 @@ function taskSheet(id,pre={}){
   openSheet(`${sheetHead(t?"Завдання":"Нове завдання")}<div class="shb">
    ${fld("Назва",inp("f_title",t?t.title:"",'autofocus placeholder="Що потрібно зробити"'))}
    ${fld("Курс",sel("f_course",courseOpts(),cid))}
+   ${fld("Тип",sel("f_type",[["","Без типу"],...(S.types||[]).map(x=>[x.id,x.name])],t?t.type||"":""))}
    ${fld("Коли робити",`<div class="seg wide" id="f_pseg">${[["today","Сьогодні"],["tomorrow","Завтра"],["date","Дата"]].map(([k,n])=>`<button type="button" class="${k===pm?"on":""}" data-act="planPick" data-v="${k}">${n}</button>`).join("")}</div><input class="in" type="date" id="f_plan" value="${pv}" style="${pm==="date"?"":"display:none"};margin-top:8px">`)}
    ${fld("Дедлайн",`<input class="in" type="date" id="f_due" value="${t?(t.due||""):(pre.due||"")}">`)}
+   <div class="fr">${fld("Набрано балів",`<input class="in" type="number" inputmode="decimal" min="0" step="0.5" id="f_pts" value="${t&&t.pts!=null?t.pts:""}" placeholder="—">`)}${fld("Максимум балів",`<input class="in" type="number" inputmode="decimal" min="0" step="0.5" id="f_max" value="${t&&t.max?t.max:""}" placeholder="—">`)}</div>
    <div class="fl"><span class="lab">Підпункти</span><div class="subed" id="f_subs">${(t?subsOf(t):[]).map(subRow).join("")}</div><button type="button" class="pl g sm subadd" data-act="addSubRow">${ic("plus",14)}Підпункт</button></div>
    ${t&&t.sup?`<div class="muted">Це завдання супервізії, дата береться з календаря.</div>`:""}
   </div>${sheetFoot("saveTask",t&&!t.sup?delBtn("delTask",t.id):"")}`);
@@ -1354,7 +1371,7 @@ ACT.saveTask=b=>{
   pushUndo(); closeSheet();
   let t=id&&S.tasks.find(x=>x.id===id);
   if(!t){t={id:uid(),kind:"task",done:false,createdAt:Date.now(),subs:[]}; S.tasks.push(t)}
-  Object.assign(t,{courseId:cid,due:due||"",plan:plan||""}); if(!t.sup||t.title===title){} else t.titleSet=true; t.title=title; if(t.sup) t.titleSet=title!=="Супервізія";
+  Object.assign(t,{courseId:cid,due:due||"",plan:plan||"",type:$("f_type").value,pts:numOrNull($("f_pts").value),max:numOrNull($("f_max").value)||0}); if(!t.sup||t.title===title){} else t.titleSet=true; t.title=title; if(t.sup) t.titleSet=title!=="Супервізія";
   if(due) t.noDue=false; else if(!t.sup&&!cycle().next) t.noDue=true; else t.noDue=false;
   const old=subsOf(t), keep=rows.map(r=>{const o=old.find(x=>x.id===r.sid); return o?Object.assign(o,{t:r.t}):{id:uid(),t:r.t,done:false}});
   t.subs=keep; if(keep.length&&keep.every(x=>x.done)&&!t.done){t.done=true;t.doneAt=Date.now()}
@@ -1387,8 +1404,9 @@ ACT.delCourse=b=>{const c=course(b.dataset.id); if(!c) return; pushUndo(); close
   trashPut("course",{course:c,tasks:S.tasks.filter(x=>x.courseId===c.id&&!x.sup),books:S.books.filter(x=>x.courseId===c.id)});
   S.tasks=S.tasks.filter(x=>x.courseId!==c.id||x.sup); S.books.forEach(x=>{if(x.courseId===c.id) x.courseId=""}); S.books=S.books.filter(x=>x.courseId!==c.id||true);
   S.courses=S.courses.filter(x=>x.id!==c.id); if(S.active&&!actItem()) S.active=null; if(openCourse===c.id) openCourse=null; commit(); toast("Курс видалено разом із завданнями",true)};
-ACT.archive=b=>{const c=course(b.dataset.id); if(!c) return; pushUndo(); c.archived=true; openCourse=null; commit(); toast("Курс в архіві",true)};
-ACT.unarchive=b=>{const c=course(b.dataset.id); if(!c) return; pushUndo(); c.archived=false; commit(); toast("Курс повернуто",true)};
+ACT.archive=b=>{const c=course(b.dataset.id); if(!c) return; pushUndo(); c.archived=true; c.closedAt=today(); openCourse=null; commit(); toast("Курс закрито",true)};
+ACT.unarchive=b=>{const c=course(b.dataset.id); if(!c) return; pushUndo(); c.archived=false; c.closedAt=""; openCourse=null; commit(); toast("Курс повернуто в активні",true)};
+ACT.cTab=b=>{cTab=b.dataset.v; render()};
 ACT.openCourse=b=>{openCourse=b.dataset.id; render()};
 ACT.closeCourse=()=>{openCourse=null; render()};
 ACT.toggleDone=b=>{const id=b.dataset.id; showDoneC.has(id)?showDoneC.delete(id):showDoneC.add(id); render()};
@@ -1397,7 +1415,7 @@ ACT.toggleDone=b=>{const id=b.dataset.id; showDoneC.has(id)?showDoneC.delete(id)
 ACT.setupMarks=b=>{const c=course(b.dataset.id), g=gradeOf(c); formCtx={id:c.id};
   openSheet(`${sheetHead("Бали курсу")}<div class="shb">${fld("Максимум за курс",`<input class="in" type="number" id="f_total" min="1" value="${g.total}">`)}
    ${fld("Складові, кожна з нового рядка: Назва, макс. балів",`<textarea class="in" id="f_parts" rows="7" placeholder="Модуль 1, 20\nЕсе, 15\nЕкзамен, 40">${esc(g.parts.map(x=>x.name+", "+fmtN(x.max)).join("\n"))}</textarea>`)}
-   <div class="muted">Отримані бали вводяться на сторінці курсу. Назву складової можна змінювати, бали збережуться, якщо назва не змінилась.</div></div>${sheetFoot("saveMarks","")}`)};
+   <div class="muted">Бали за завдання, тест чи книгу ставляться в самому завданні або книзі. Складові потрібні для оцінок, які не є завданнями (наприклад, екзамен).</div></div>${sheetFoot("saveMarks","")}`)};
 ACT.saveMarks=()=>{const c=course(formCtx.id); if(!c) return; const old=gradeOf(c).parts; const rows=$("f_parts").value.split("\n").map(l=>l.trim()).filter(Boolean);
   const parts=[]; for(const l of rows){const m=l.match(/^(.*?)[,;|\t ]+(\d+(?:[.,]\d+)?)$/); const name=(m?m[1]:l).trim()||"Складова", max=m?parseFloat(m[2].replace(",",".")):0; const o=old.find(x=>x.name===name&&!parts.some(p=>p.id===x.id));
     parts.push({id:o?o.id:uid(),name,max,got:o?o.got:null})}
@@ -1416,7 +1434,7 @@ function bookSheet(id){
    ${fld("Курс",sel("f_course",[["","Без курсу"],...courseOpts()],b?b.courseId:(openCourse||"")))}
    ${fld("Статус",`<div class="seg wide" id="f_bseg">${[["shelf","На полиці"],["reading","Читаю"],["loan","Позичена"]].map(([k,n])=>`<button type="button" class="${k===bcur?"on":""}" data-act="bookSt" data-v="${k}">${n}</button>`).join("")}</div><input type="hidden" id="f_status" value="${bcur}"><input class="in" id="f_lib" placeholder="Де позичено, коли повернути…" value="${esc(L?L.lib||"":"")}" style="${bcur==="loan"?"":"display:none"};margin-top:8px">`)}
    <div class="fr">${fld("Сторінок усього",`<input class="in" type="number" min="0" id="f_total" value="${b?b.total||"":""}">`)}${fld("Поточна сторінка",`<input class="in" type="number" min="0" id="f_page" value="${b?b.page||0:0}">`)}</div>
-   ${fld("До модуля",`<label class="sw"><input type="checkbox" id="f_req" ${b&&b.req?"checked":""}><i></i><span>Обов'язкова до модуля</span></label>`)}
+   <div class="fr">${fld("Набрано балів",`<input class="in" type="number" inputmode="decimal" min="0" step="0.5" id="f_pts" value="${b&&b.pts!=null?b.pts:""}" placeholder="—">`)}${fld("Максимум балів",`<input class="in" type="number" inputmode="decimal" min="0" step="0.5" id="f_max" value="${b&&b.max?b.max:""}" placeholder="—">`)}</div>
   </div>${sheetFoot("saveBook",b?delBtn("delBook",b.id):"")}`)}
 ACT.bookSt=b=>{document.querySelectorAll("#f_bseg button").forEach(x=>x.classList.toggle("on",x===b)); $("f_status").value=b.dataset.v; const l=$("f_lib"); l.style.display=b.dataset.v==="loan"?"":"none"; if(b.dataset.v==="loan") l.focus()};
 ACT.addBook=()=>bookSheet(null);
@@ -1425,7 +1443,7 @@ ACT.saveBook=()=>{const title=val("f_title"); if(!title){shake($("f_title")); re
   let b=formCtx.id&&S.books.find(x=>x.id===formCtx.id); if(!b){b={id:uid(),page:0}; S.books.push(b)}
   const total=parseInt($("f_total").value,10)||0, page=clamp(parseInt($("f_page").value,10)||0,0,total||99999), isLoan=$("f_status").value==="loan"; let st=isLoan?"shelf":$("f_status").value;
   if(total&&page>=total) st="done"; else if(st==="shelf"&&page>0) st="reading";
-  Object.assign(b,{title,author:val("f_author"),type:$("f_type").value,courseId:$("f_course").value,status:st,total,page,req:$("f_req").checked});
+  Object.assign(b,{title,author:val("f_author"),type:$("f_type").value,courseId:$("f_course").value,status:st,total,page,pts:numOrNull($("f_pts").value),max:numOrNull($("f_max").value)||0});
   if(isLoan){const keep=b.loan&&!b.loan.returned?b.loan:{since:today(),due:""}; b.loan=Object.assign({},keep,{lib:val("f_lib"),returned:false})} else if(b.loan&&!b.loan.returned) delete b.loan;
   commit(); toast("Збережено",true)};
 ACT.delBook=b=>{const x=S.books.find(y=>y.id===b.dataset.id); if(!x) return; pushUndo(); closeSheet(); trashPut("book",x); if(isActive("book",x.id)) S.active=null; S.books=S.books.filter(y=>y.id!==x.id); commit(); toast("Книгу видалено",true)};
@@ -1508,6 +1526,80 @@ document.addEventListener("submit",e=>{const f=e.target.closest("[data-form=qa]"
   const cid=($("qa_c").value)||(activeCourses()[0]||{}).id; if(!cid){toast("Спочатку створи курс"); return}
   pushUndo(); S.tasks.push({id:uid(),courseId:cid,title,kind:"task",done:false,createdAt:Date.now(),due:qaD||"",plan:today(),subs:[]}); S.settings.lastCourse=cid; qaT=""; qaD=""; $("qa_t").value=""; $("qa_d").value="";
   commit(); toast("Завдання додано",true); setTimeout(()=>{const n=$("qa_t"); if(n) n.focus()},50)});
+
+/* ===================== Locus 2 · tasks tab, take-more sheet, types ===================== */
+let tf={course:"",toK:"all",to:"",st:"open",type:"",group:"date"};
+const tfLimit=()=>tf.toK==="today"?today():tf.toK==="week"?addDays(today(),7):tf.toK==="month"?addDays(today(),30):tf.toK==="date"?(tf.to||""):"";
+function tfList(){const lim=tfLimit();
+  return baseTasks().filter(x=>x.kind==="task"&&(!tf.course||x.courseId===tf.course)&&(!tf.type||x.type===tf.type)&&(tf.st==="all"||(tf.st==="open")===!x.done)&&(!lim||(effDue(x)&&effDue(x)<=lim))).sort(byDue)}
+function tfGroups(L){const t=today(), G=new Map();
+  const put=(k,l,cls,x)=>{if(!G.has(k)) G.set(k,{k,l,cls,a:[]}); G.get(k).a.push(x)};
+  if(tf.group==="course"){activeCourses().forEach(c=>{const a=L.filter(x=>x.courseId===c.id); if(a.length) G.set(c.id,{k:c.id,l:c.name,cls:"",a})}); return [...G.values()]}
+  L.forEach(x=>{const e=effDue(x);
+    if(!x.done&&e&&e<t) put("0over","Прострочені","red",x);
+    else if(!e) put("9none","Без дедлайну","",x);
+    else put("1"+e,e===t?"Сьогодні":e===addDays(t,1)?"Завтра":fmtL(e),"",x)});
+  return [...G.values()].sort((a,b)=>a.k<b.k?-1:1)}
+const tfActive=()=>(tf.course?1:0)+(tf.toK!=="all"?1:0)+(tf.st!=="open"?1:0)+(tf.type?1:0);
+function tasksView(){
+  const L=tfList(), G=tfGroups(L), cn=tf.course&&course(tf.course), ty=typeOf(tf.type), lim=tfLimit();
+  const toL={all:"Без обмежень",today:"До: сьогодні",week:"До: тиждень",month:"До: місяць",date:lim?"До: "+fmtS(lim):"До: дата"}[tf.toK];
+  const stL={open:"Не зроблені",all:"Усі",done:"Зроблені"}[tf.st];
+  const cnt=(S.types||[]).map(y=>[y,L.filter(x=>x.type===y.id).length]).filter(x=>x[1]);
+  return `<div class="hd"><div>${lab("Усе про завдання")}<h1>Завдання</h1></div><div class="acts r"><button class="ib" data-act="tCopy" aria-label="Скопіювати список" title="Скопіювати список">${ic("copy",19)}</button><button class="pl" data-act="addTask">${ic("plus",14)}Завдання</button></div></div>
+  <div class="chips tfc" data-k="tfc"><button class="chip${cn?" on":""}" data-act="tfOpen">${cn?esc(cn.name):"Усі курси"}</button><button class="chip${tf.toK!=="all"?" on":""}" data-act="tfOpen">${toL}</button><button class="chip${tf.st!=="open"?" on":""}" data-act="tfOpen">${stL}</button><button class="chip${ty?" on":""}" data-act="tfOpen">${ty?esc(ty.name):"Тип"}</button></div>
+  <div class="tfn" data-k="tfn"><b>${L.length} ${pl(L.length,"завдання","завдання","завдань")}</b>${cnt.map(([y,n])=>` · <span style="color:${y.color}">${esc(y.name)} ${n}</span>`).join("")}</div>
+  ${G.map(g=>`<section data-k="g${esc(g.k)}"><div class="sh"><div class="lab${g.cls?" "+g.cls:""}">${esc(g.l)}</div><span class="lab">${g.a.length}</span></div>${g.a.map(x=>rowT(x,{right:tf.group==="course"?undefined:""})).join("")}</section>`).join("")}
+  ${L.length?"":`<div class="empty" data-k="e"><b>Нічого не знайдено</b><span>${tfActive()?"Зміни фільтри.":"Додай перше завдання."}</span></div>`}`}
+function tfSheetHTML(){
+  const pc=(t,on,a)=>`<button type="button" class="chip${on?" on":""}" ${a}>${t}</button>`, sec=(t,c)=>`<div class="fl"><span class="lab">${t}</span><div class="chips">${c}</div></div>`;
+  const n=tfList().length;
+  return `${sheetHead("Фільтри")}<div class="shb">
+   ${sec("Курс",pc("Усі",!tf.course,'data-act="tfSet" data-f="course" data-v=""')+activeCourses().map(c=>pc(esc(c.name),tf.course===c.id,`data-act="tfSet" data-f="course" data-v="${c.id}"`)).join(""))}
+   ${sec("Дедлайн до",[["all","Без обмежень"],["today","Сьогодні"],["week","Тиждень"],["month","Місяць"],["date","Обрати дату"]].map(([k,v])=>pc(v,tf.toK===k,`data-act="tfSet" data-f="toK" data-v="${k}"`)).join(""))}
+   ${tf.toK==="date"?`<input class="in" type="date" id="tf_d" value="${tf.to}">`:""}
+   ${sec("Показати",[["open","Не зроблені"],["all","Усі"],["done","Зроблені"]].map(([k,v])=>pc(v,tf.st===k,`data-act="tfSet" data-f="st" data-v="${k}"`)).join(""))}
+   ${sec("Тип",pc("Усі",!tf.type,'data-act="tfSet" data-f="type" data-v=""')+(S.types||[]).map(y=>pc(esc(y.name),tf.type===y.id,`data-act="tfSet" data-f="type" data-v="${y.id}"`)).join(""))}
+   ${sec("Групувати",[["date","За датою"],["course","За курсом"]].map(([k,v])=>pc(v,tf.group===k,`data-act="tfSet" data-f="group" data-v="${k}"`)).join(""))}
+  </div><div class="shf"><button class="pl g" data-act="tfReset">Скинути</button><div><button class="pl" data-act="closeSheet">Показати ${n} ${pl(n,"завдання","завдання","завдань")}</button></div></div>`}
+ACT.tfOpen=()=>openSheet(tfSheetHTML());
+const tfRe=()=>{if(sheetOpen&&$("sheet").querySelector("[data-f],#tf_d")){$("sheet").innerHTML=tfSheetHTML()} render()};
+ACT.tfSet=b=>{tf[b.dataset.f]=b.dataset.v; tfRe()};
+ACT.tfReset=()=>{tf={course:"",toK:"all",to:"",st:"open",type:"",group:"date"}; tfRe()};
+document.addEventListener("change",e=>{if(e.target.id==="tf_d"){tf.to=e.target.value; render(); const n=$("sheet").querySelector(".shf .pl:not(.g)"); if(n){const c=tfList().length; n.textContent=`Показати ${c} ${pl(c,"завдання","завдання","завдань")}`}}});
+ACT.tCopy=()=>{const L=tfList(), lim=tfLimit(), head="Завдання"+(lim?" до "+fmtD(lim):"")+(tf.course&&course(tf.course)?" · "+course(tf.course).name:"");
+  const txt=head+"\n"+L.map(x=>{const c=course(x.courseId), ty=typeOf(x.type), e=effDue(x); return `${x.done?"✓":"○"} ${x.title} (${c?c.name:""}${ty?", "+ty.name:""})${e?" · "+fmtD(e):""}`}).join("\n");
+  const ok=()=>toast("Список скопійовано: "+L.length);
+  const fb=()=>{const a=document.createElement("textarea"); a.value=txt; a.style.cssText="position:fixed;opacity:0"; document.body.appendChild(a); a.select(); try{document.execCommand("copy")}catch(x){} a.remove(); ok()};
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok,fb); else fb()};
+
+/* ---------- take more ---------- */
+let takeTab="t";
+function takeHTML(){const t=today(), all=todayList(), done=all.length&&all.every(x=>x.done);
+  const ts=baseTasks().filter(x=>!x.done&&x.kind==="task"&&!x.sup&&x.plan!==t&&!all.includes(x)).sort(byDue).slice(0,5);
+  const bs=S.books.filter(b=>b.status!=="done"&&!(S.active&&S.active.kind==="book"&&S.active.id===b.id)).sort((a,b)=>(ORDER[a.status]-ORDER[b.status])).slice(0,5);
+  const rows=takeTab==="t"?ts.map(x=>{const c=course(x.courseId); return `<div class="cd row sm" data-k="k${x.id}"><div class="rbd"><b>${esc(x.title)}</b><div class="sub">${mkOf(c)}<span>${esc(c?c.name:"")}</span> · ${ed(x)}</div></div><button class="pl sm" data-act="takeTask" data-id="${x.id}">+ Взяти</button></div>`}).join(""):bs.map(b=>{const c=course(b.courseId); return `<div class="cd row sm" data-k="k${b.id}"><div class="rbd"><b>${esc(b.title)}</b><div class="sub">${esc(b.author||"")}${c?" · "+mkOf(c)+esc(c.name):""} · ${Math.round(bookPct(b)*100)}%</div></div><button class="pl sm" data-act="takeBook" data-id="${b.id}">${ic("play",13)}Читати</button></div>`}).join("");
+  return `${sheetHead(done?"Ви закінчили всі завдання на сьогодні":"Взяти ще")}<div class="shb"><div class="muted">${done?"Бажаєте взяти якесь із цих?":"Що взяти на сьогодні?"}</div>
+   <div class="seg wide"><button type="button" class="${takeTab==="t"?"on":""}" data-act="takeTab" data-v="t">Завдання</button><button type="button" class="${takeTab==="b"?"on":""}" data-act="takeTab" data-v="b">Книги</button></div>
+   ${rows||`<div class="empty sm"><span>${takeTab==="t"?"Інших незроблених завдань немає.":"Книг для читання немає."}</span></div>`}</div><div class="shf"><span></span><button class="pl g" data-act="closeSheet">Не зараз</button></div>`}
+const takeRe=()=>{if(sheetOpen&&$("sheet").querySelector("[data-act=takeTab]")) $("sheet").innerHTML=takeHTML()};
+ACT.openTake=()=>openSheet(takeHTML());
+ACT.takeTab=b=>{takeTab=b.dataset.v; takeRe()};
+ACT.takeTask=b=>{const x=S.tasks.find(y=>y.id===b.dataset.id); if(!x) return; pushUndo(); x.plan=today(); commit(); takeRe(); toast("Додано на сьогодні",true)};
+ACT.takeBook=b=>{closeSheet(); ACT.startR(b)};
+function takeCheck(){const t=today(), L=todayList();
+  if(view!=="today"||!L.length||!L.every(x=>x.done)||S.settings.takeDay===t||sheetOpen||focusOpen||focusDone||S.active) return;
+  S.settings.takeDay=t; localSave(); setTimeout(()=>{if(!sheetOpen&&view==="today") ACT.openTake()},900)}
+
+/* ---------- types (settings) ---------- */
+function typesBlock(blk){
+  return blk("Типи завдань","Ці типи з'являються у формі завдання, у фільтрах і в списках.",
+   `${(S.types||[]).map(y=>`<div class="row2" data-k="ty${y.id}"><span><i class="tdot" style="background:${y.color}"></i>${esc(y.name)}<small>${S.tasks.filter(x=>x.type===y.id).length} завдань</small></span><button class="ib" data-act="delType" data-id="${y.id}" aria-label="Видалити тип">${ic("x",16)}</button></div>`).join("")||`<div class="muted">Типів ще немає.</div>`}
+    <form class="addrow" data-form="type" data-k="tyadd"><input class="in" id="ty_n" placeholder="Новий тип, наприклад «Реферат»" autocomplete="off"><button class="pl g sm" type="submit">${ic("plus",14)}Додати</button></form>`)}
+document.addEventListener("submit",e=>{const f=e.target.closest("[data-form=type]"); if(!f) return; e.preventDefault(); const n=val("ty_n"); if(!n){shake($("ty_n")); return}
+  if((S.types||[]).some(y=>y.name.toLowerCase()===n.toLowerCase())){toast("Такий тип уже є"); return}
+  pushUndo(); S.types.push({id:uid(),name:n,color:COLORS[S.types.length%COLORS.length]}); commit(); toast("Тип додано",true)});
+ACT.delType=b=>{const y=typeOf(b.dataset.id); if(!y) return; pushUndo(); S.tasks.forEach(x=>{if(x.type===y.id) x.type=""}); if(tf.type===y.id) tf.type=""; S.types=S.types.filter(x=>x.id!==y.id); commit(); toast("Тип видалено, у завданнях він очищений",true)};
 
 /* ===================== Locus · сад ===================== */
 const vrng=seed=>{let a=(seed>>>0)||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
