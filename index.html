@@ -688,6 +688,17 @@ body:not(.locked)::before{top:0;background:radial-gradient(ellipse 80% 100% at 5
 body:not(.locked)::after{bottom:0;background:radial-gradient(ellipse 80% 100% at 50% 100%,var(--gv),transparent 70%)}
 html[data-vs="0"] body::before,html[data-vs="0"] body::after{display:none}
 }
+
+/* 2.4.6: смуга саду, без лози на картках, м'яка нижня межа */
+.gstrip{display:block;width:100%;background:none;border:0;padding:0;margin:0 0 6px;text-align:left;color:inherit;cursor:pointer}
+.gstrip svg{display:block;width:100%;height:30px;overflow:visible}
+.gseg{display:flex;gap:4px;margin-top:6px}
+.gseg i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.gseg i.on{background:var(--vc)}
+.gcp{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:6px}
+.gcp .ok{color:var(--vc)}
+html[data-vs="0"] .gstrip svg{opacity:.5}
+@media (max-width:760px){body:not(.locked)::after{background:radial-gradient(ellipse 80% 170px at 50% 170px,var(--gv),transparent 100%)}}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -1092,7 +1103,7 @@ const libBooks=cid=>{const l=S.books.filter(b=>cid==="_personal"?(!b.courseId||!
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.4.5";
+const LOCUS_BUILD="2.4.6";
 const $=id=>document.getElementById(id);
 const IC={
  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
@@ -1350,7 +1361,7 @@ function libraryView(){
   ${all.length?"":`<div class="empty" data-k="e"><b>${S.books.length?"Нічого не знайдено":"Книг поки немає"}</b><span>${S.books.length?"Спробуй іншу назву.":"Додай першу книгу або статтю."}</span></div>`}`}
 
 /* ---------- shell, render ---------- */
-function viewHTML(){return view==="settings"?settingsView():view==="today"?todayView():view==="tasks"?tasksView():view==="courses"?coursesView():view==="plan"?planView():libraryView()}
+function viewHTML(){const h=view==="settings"?settingsView():view==="today"?todayView():view==="tasks"?tasksView():view==="courses"?coursesView():view==="plan"?planView():libraryView(); return view==="settings"?h:withStrip(h)}
 function buildNav(){const h=TABS.map(([k,n,i])=>`<button class="nv" data-act="nav" data-v="${k}" data-k="${k}" aria-label="${n}"><span class="nvi">${ic(i,21)}</span><span class="nvl">${n}</span></button>`).join("");
   $("rail").innerHTML=`<div class="logo">L</div>${h}<div class="sp"></div><button class="nv" data-act="search" aria-label="Пошук" title="Пошук (Ctrl+K)"><span class="nvi">${ic("search",22)}</span><span class="nvl">Пошук</span></button><button class="nv" data-v="settings" data-act="settings" aria-label="Налаштування" title="Налаштування"><span class="nvi">${ic("settings",22)}</span><span class="nvl">Налашт.</span></button>`;
   $("bnav").innerHTML=h+`<button class="nv" data-act="search" aria-label="Пошук"><span class="nvi">${ic("search",22)}</span><span class="nvl">Пошук</span></button>`}
@@ -1858,27 +1869,21 @@ function gFixed(){
   fg.setAttribute("width",W);fg.setAttribute("height",H);fg.setAttribute("viewBox",`0 0 ${W} ${H}`);fg.innerHTML=h;
 }
 /* ---------- шар на картках (координати документа) ---------- */
-function vineDocLayer(){
-  const host=$("vl"); if(host&&host.firstChild) host.innerHTML="";
-  const els=[...document.querySelectorAll("#mn .cd")].filter(e=>e.offsetWidth>180&&e.offsetHeight>36&&!e.parentElement.closest(".cd")).slice(0,60);
-  const rects=els.map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]});
-  const missing=els.some(e=>!e.querySelector(":scope>.vcd"));
-  const sig=rects.map(r=>r.map((v,k)=>k===1?0:Math.round(v)).join(",")).join("|")+"|"+rects.map(r=>Math.round(r[1]-rects[0][1])).join(",");
-  if(sig===vineDocLayer.sig&&!missing){vineNav(); return} vineDocLayer.sig=sig;
-  els.forEach((e,i)=>{
-    const r=rects[i], [x,y,w]=r, R=vrng(hash(view+":"+i+":"+Math.round(w)));
-    let pb=-1e9; rects.forEach((q,j)=>{if(j!==i&&q[1]+q[3]<=y+2&&q[0]<x+w&&q[0]+q[2]>x) pb=Math.max(pb,q[1]+q[3])});
-    const gap=pb<-1e8?60:y-pb, hh=clamp(gap+8,16,innerWidth<=760?40:34), rad=Math.min(20,r[3]/3)+6;
-    const old=e.querySelector(":scope>.vcd"); if(old) old.remove();
-    e.insertAdjacentHTML("beforeend",`<svg class="vcd" width="${vf(w)}" height="1" viewBox="0 0 ${vf(w)} 1" aria-hidden="true">${gEdge(rad,.5,w-rad,.5,R,{h:hh,fs:w>500?150:130,k:.8,ms:210,bs:250,mh:5})}</svg>`);
-  });
-  vineNav();
-}
-function vineNav(){
-  const bn=$("bnav"); if(!bn||innerWidth>760||!bn.offsetWidth) return; const w=bn.offsetWidth, o=bn.querySelector(":scope>.vcd");
-  if(o&&o.getAttribute("width")==String(w)) return; if(o) o.remove();
-  bn.insertAdjacentHTML("beforeend",`<svg class="vcd" width="${w}" height="1" viewBox="0 0 ${w} 1" aria-hidden="true">${gEdge(18,.5,w-18,.5,vrng(9),{h:24,fs:110,k:.9,ms:150,mh:3.5})}</svg>`);
-}
+function vineDocLayer(){document.querySelectorAll(".vcd").forEach(e=>e.remove())}
+function vineNav(){}
+/* ---------- смуга саду вгорі екрана ---------- */
+function gStripHTML(){
+  const st=vineStage(), ok=S.vine&&S.vine.last===today(); let d=`M0 22`, lv="";
+  for(let i=1;i<=36;i++){const x=360*i/36, y=22-2.2*Math.sin(i*.8)-((i*7)%5)*.5; d+=` L${x.toFixed(1)} ${y.toFixed(1)}`}
+  const n=st?st*2+1:0;
+  for(let k=0;k<n;k++){const x=360*(k+.6)/(n+.3), y=18-((k*3)%4), a=k%2?1:-1, L=9+((k*5)%7); lv+=`<path d="M${x.toFixed(1)} ${y} q${3*a} ${-L*.6} ${(L*.5*a).toFixed(1)} ${-L}" stroke="var(--vc)" stroke-width="1.4" fill="none" stroke-linecap="round"/>`}
+  const seg=Array.from({length:VMAX},(_,i)=>`<i class="${i<st?"on":""}"></i>`).join("");
+  return `<button class="gstrip" data-act="vine" data-k="gstrip" aria-label="Сад"><svg viewBox="0 0 360 30" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><path d="${d}" stroke="var(--vc)" stroke-width="1.7" fill="none" stroke-linecap="round" opacity="${st?1:.35}"/>${st?lv:""}</svg><span class="gseg">${seg}</span><span class="gcp"><span>${st?`Сад · день ${st} з ${VMAX}`:"Сад ще не виріс"}</span><span class="${ok?"ok":""}">${ok?"сьогодні зараховано":"сьогодні ще не зараховано"}</span></span></button>`}
+function withStrip(html){
+  if(openCourse&&view==="courses") return html;
+  const t=document.createElement("template"); t.innerHTML=html; const hd=t.content.querySelector(".hd");
+  if(hd) hd.insertAdjacentHTML("afterend",gStripHTML()); else t.content.insertAdjacentHTML("afterbegin",gStripHTML());
+  return t.innerHTML}
 /* ---------- рівень → змінні ---------- */
 function vineApply(){
   const st=vineStage(), L=gLevel(), r=document.documentElement; r.dataset.vs=st; r.style.setProperty("--vs",st);
