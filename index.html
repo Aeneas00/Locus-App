@@ -674,8 +674,20 @@ html,body{overflow:visible;height:auto}
 .vbt{top:-400px;height:calc(42% + 400px);background:radial-gradient(ellipse 80% calc(100% - 400px) at 50% 400px,var(--gg),transparent 70%)}
 .vbb{bottom:-400px;height:calc(42% + 400px);background:radial-gradient(ellipse 80% calc(100% - 400px) at 50% calc(100% - 400px),var(--gv),transparent 70%)}}
 
-/* 2.4.4 тест: без закріплених шарів саду на телефоні */
-@media (max-width:760px){#vbg,#vsl,#vfg{display:none!important}}
+
+/* 2.4.5: сад на телефоні без закріплених шарів, лоза всередині елементів */
+.cd{position:relative}
+.vcd{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:2}
+#bnav .vcd{top:0}
+@media (max-width:760px){
+#vbg,#vfg{display:none!important}
+#vsl:not(.on):not(.gate){display:none!important}
+body{position:relative}
+body:not(.locked)::before,body:not(.locked)::after{content:"";position:absolute;left:0;right:0;height:340px;pointer-events:none;z-index:0;opacity:min(1,calc(var(--m1)*.5 + var(--m3)*.45))}
+body:not(.locked)::before{top:0;background:radial-gradient(ellipse 80% 100% at 50% 0,var(--gg),transparent 70%)}
+body:not(.locked)::after{bottom:0;background:radial-gradient(ellipse 80% 100% at 50% 100%,var(--gv),transparent 70%)}
+html[data-vs="0"] body::before,html[data-vs="0"] body::after{display:none}
+}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -1080,7 +1092,7 @@ const libBooks=cid=>{const l=S.books.filter(b=>cid==="_personal"?(!b.courseId||!
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.4.4";
+const LOCUS_BUILD="2.4.5";
 const $=id=>document.getElementById(id);
 const IC={
  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
@@ -1847,22 +1859,25 @@ function gFixed(){
 }
 /* ---------- шар на картках (координати документа) ---------- */
 function vineDocLayer(){
-  const host=$("vl"); if(!host) return;
-  const pw=host.style.width, ph=host.style.height; host.style.width="0px"; host.style.height="0px"; /* без старої висоти шару вона не тягне сторінку */
+  const host=$("vl"); if(host&&host.firstChild) host.innerHTML="";
   const els=[...document.querySelectorAll("#mn .cd")].filter(e=>e.offsetWidth>180&&e.offsetHeight>36&&!e.parentElement.closest(".cd")).slice(0,60);
-  const sx=scrollX, sy=scrollY, W=Math.max(document.documentElement.scrollWidth,innerWidth), H=Math.max(document.documentElement.scrollHeight,innerHeight);
-  const rects=els.map(e=>{const r=e.getBoundingClientRect();return[r.left+sx,r.top+sy,r.width,r.height]});
-  const sig=rects.map(r=>r.map(Math.round).join(",")).join("|")+"|"+W+"x"+H;
-  if(sig===vineDocLayer.sig){host.style.width=pw; host.style.height=ph; return} vineDocLayer.sig=sig;
-  let h="";
-  rects.forEach((r,i)=>{
-    const [x,y,w]=r, R=vrng(hash(view+":"+i+":"+Math.round(w)));
+  const rects=els.map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.width,r.height]});
+  const missing=els.some(e=>!e.querySelector(":scope>.vcd"));
+  const sig=rects.map(r=>r.map((v,k)=>k===1?0:Math.round(v)).join(",")).join("|")+"|"+rects.map(r=>Math.round(r[1]-rects[0][1])).join(",");
+  if(sig===vineDocLayer.sig&&!missing){vineNav(); return} vineDocLayer.sig=sig;
+  els.forEach((e,i)=>{
+    const r=rects[i], [x,y,w]=r, R=vrng(hash(view+":"+i+":"+Math.round(w)));
     let pb=-1e9; rects.forEach((q,j)=>{if(j!==i&&q[1]+q[3]<=y+2&&q[0]<x+w&&q[0]+q[2]>x) pb=Math.max(pb,q[1]+q[3])});
     const gap=pb<-1e8?60:y-pb, hh=clamp(gap+8,16,innerWidth<=760?40:34), rad=Math.min(20,r[3]/3)+6;
-    h+=gEdge(x+rad,y+.5,x+w-rad,y+.5,R,{h:hh,fs:w>500?150:130,k:.8,ms:210,bs:250,mh:5});
+    const old=e.querySelector(":scope>.vcd"); if(old) old.remove();
+    e.insertAdjacentHTML("beforeend",`<svg class="vcd" width="${vf(w)}" height="1" viewBox="0 0 ${vf(w)} 1" aria-hidden="true">${gEdge(rad,.5,w-rad,.5,R,{h:hh,fs:w>500?150:130,k:.8,ms:210,bs:250,mh:5})}</svg>`);
   });
-  host.setAttribute("width",W);host.setAttribute("height",H);host.setAttribute("viewBox",`0 0 ${W} ${H}`);host.style.width=W+"px";host.style.height=H+"px";
-  host.innerHTML=h;
+  vineNav();
+}
+function vineNav(){
+  const bn=$("bnav"); if(!bn||innerWidth>760||!bn.offsetWidth) return; const w=bn.offsetWidth, o=bn.querySelector(":scope>.vcd");
+  if(o&&o.getAttribute("width")==String(w)) return; if(o) o.remove();
+  bn.insertAdjacentHTML("beforeend",`<svg class="vcd" width="${w}" height="1" viewBox="0 0 ${w} 1" aria-hidden="true">${gEdge(18,.5,w-18,.5,vrng(9),{h:24,fs:110,k:.9,ms:150,mh:3.5})}</svg>`);
 }
 /* ---------- рівень → змінні ---------- */
 function vineApply(){
