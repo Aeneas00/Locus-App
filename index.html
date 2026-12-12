@@ -315,13 +315,10 @@ h1{font-size:27px}
 /* ===== drawer (desktop) ===== */
 @media (min-width:761px){#ov{justify-content:flex-end;align-items:stretch}.sheet{width:min(500px,100vw);max-height:none;height:100vh;border-radius:28px 0 0 28px;transform:translateX(40px);display:flex;flex-direction:column}#ov.open .sheet{transform:none}.sheet .shb{flex:1;overflow:auto;padding-right:4px}[data-theme=retro] .sheet{border-radius:0}}
 
-.qa{display:grid;grid-template-columns:minmax(0,1fr) 200px 150px auto;gap:10px;padding:12px;margin-bottom:14px;align-items:center}
+.qa{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px;margin-bottom:14px;align-items:center}
 .qa .in{height:44px}
 .qa .pl{width:44px;padding:0}
 
-@media (max-width:760px){.qa{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
-.qa #qa_t{grid-column:1/-1}
-.qa .pl{width:100%;grid-column:1/-1}}
 
 /* settings view */
 .setg{display:grid;grid-template-columns:220px 1fr;gap:28px;align-items:start}
@@ -699,6 +696,9 @@ html[data-vs="0"] body::before,html[data-vs="0"] body::after{display:none}
 .gcp .ok{color:var(--vc)}
 html[data-vs="0"] .gstrip svg{opacity:.5}
 @media (max-width:760px){body:not(.locked)::after{background:radial-gradient(ellipse 80% 170px at 50% 170px,var(--gv),transparent 100%)}}
+
+/* 2.4.7 */
+@media (max-width:760px){body::before,body::after{display:none!important;content:none!important}body{position:static}}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -1016,12 +1016,10 @@ function cycleTasks(cid){
     return x.doneAt&&d2s(new Date(x.doneAt))>=prev;
   });
 }
-function laterTasks(){const {next}=cycle();if(!next)return 0;return S.tasks.filter(x=>x.kind!=="review"&&!x.done&&x.due&&x.due>next&&course(x.courseId)&&!course(x.courseId).archived).length}
 const subsOf=t=>Array.isArray(t.subs)?t.subs:[];
 function taskFrac(t){if(t.done)return 1;const ss=subsOf(t);if(!ss.length)return 0;return Math.min(.95,ss.filter(x=>x.done).length/ss.length)}
 function progress(ts){const d=ts.filter(x=>x.done).length;return {d,n:ts.length,f:ts.length?ts.reduce((a,t)=>a+taskFrac(t),0)/ts.length:0}}
 const pctMode=()=>S.settings.ringMode==="pct";
-function ringData(ts,cid){const P=cid!==undefined?modProgress(cid):progress(ts),pm=pctMode();return {P,f:pm?P.f:(P.n?P.d/P.n:(P.full?1:0)),label:pm?Math.round(P.f*100)+"%":P.full?"✓":`${P.d}/${P.n}`}}
 let expanded=new Set();
 function toggleSub(tid,sid){
   const t=S.tasks.find(x=>x.id===tid); if(!t) return; const sb=subsOf(t).find(x=>x.id===sid); if(!sb) return;
@@ -1080,7 +1078,6 @@ function modProgress(cid){
 }
 function ensureSup(){ /* supervisions are no longer created automatically: old auto tasks become ordinary tasks */
   if(!S||!Array.isArray(S.tasks)) return; S.tasks.forEach(t=>{if(t.sup){delete t.sup; if(t.titleSet===undefined) t.titleSet=true}}); S.tueDates=[]}
-function supStat(d){const e=S.tue[d]||{}, t=supTask(d), td=today(); return e.s==="off"?"off":t&&t.done?"done":d===td?"today":d<td?"miss":"future"}
 function supDrop(d){const t=supTask(d); if(!t) return; if(t.done&&t.xpGot) takeXP(t.xpGot,t.title); S.tasks=S.tasks.filter(x=>x!==t)}
 function uncompleteSup(t){t.done=false;t.doneAt=null;if(t.xpGot) takeXP(t.xpGot,t.title);t.xpGot=0;commit()}
 function dueMigrate(){const nx=cycle().next; if(!nx) return; let ch=false; S.tasks.forEach(t=>{if(t.kind==="task"&&!t.done&&!t.due&&!t.noDue&&!t.sup){t.due=nx; ch=true}}); }
@@ -1089,21 +1086,17 @@ function gradeOf(c){const g=c.grading||{type:"",parts:[]};const parts=g.parts||[
   const it=S.tasks.filter(x=>x.courseId===c.id).filter(x=>+x.max>0);
   const alloc=parts.reduce((a,x)=>a+(+x.max||0),0)+it.reduce((a,x)=>a+(+x.max||0),0), got=parts.reduce((a,x)=>a+(x.got==null?0:+x.got),0)+it.reduce((a,x)=>a+(x.pts==null?0:+x.pts),0), pending=parts.reduce((a,x)=>a+(x.got==null?(+x.max||0):0),0)+it.reduce((a,x)=>a+(x.pts==null?(+x.max||0):0),0);
   const total=Math.max(1,+g.total||100); return {type:g.type||"",parts,alloc,got,pending,total}}
-function modRun(d){const M=new Set(S.settings.modules); if(!M.has(d)) return null; let a=d,b=d; while(M.has(addDays(a,-1))) a=addDays(a,-1); while(M.has(addDays(b,1))) b=addDays(b,1); return [a,b]}
 function modRuns(){const mods=[...new Set(S.settings.modules)].filter(Boolean).sort(), runs=[]; for(const d of mods){const r=runs[runs.length-1]; if(r&&addDays(r[1],1)===d) r[1]=d; else runs.push([d,d])} return runs}
 function inModule(d){return S.settings.modules.includes(d)}
 const bookFrac=b=>b.status==="done"?1:b.total?Math.min(.95,(b.page||0)/b.total):0;
 const fmtN=n=>n%1?(+n).toFixed(1):String(n);
 const evOn=d=>(S.events||[]).filter(e=>e.date===d||(e.allDay&&e.end&&e.date<=d&&d<=e.end)).sort((a,b)=>(a.time||"99")<(b.time||"99")?-1:1);
-const tagOf=id=>(S.tags||[]).find(x=>x.id===id)||{id:"",name:"Без тегу",color:"#8A7F72"};
 const modColor=()=>S.settings.modColor||"#A99BFF";
 const fmtD=s=>s?s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4):"";
-const activeLoans=()=>S.books.filter(b=>b.loan&&!b.loan.returned).sort((a,b)=>(a.loan.due||"9999")<(b.loan.due||"9999")?-1:1);
-const libBooks=cid=>{const l=S.books.filter(b=>cid==="_personal"?(!b.courseId||!course(b.courseId)):b.courseId===cid);const man=l.some(b=>b.pos!=null);return l.sort((a,b)=>man?((a.pos??1e9)-(b.pos??1e9)):((ORDER[a.status]-ORDER[b.status])||a.title.localeCompare(b.title,"uk")))};
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.4.6";
+const LOCUS_BUILD="2.4.7";
 const $=id=>document.getElementById(id);
 const IC={
  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
@@ -1196,7 +1189,6 @@ function undo(){if(!UND.length){toast("Нічого скасовувати");ret
   S=normalize(JSON.parse(UND.pop())); if(openCourse&&!course(openCourse)) openCourse=null; closeSheet(); commit(); toast("Скасовано")}
 function toast(msg,undoBtn){const e=$("ts"); e.innerHTML=`<span>${esc(msg)}</span>${undoBtn?`<button data-act="undo">Повернути</button>`:""}`; e.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove("show"),undoBtn?6000:2600)}
 function flushToasts(){const q=pendingToasts; pendingToasts=[]; q.forEach(t=>toast(t.msg))}
-function mutate(label,fn){pushUndo(); fn(); commit(); if(label) toast(label,true)}
 
 /* ---------- sync status ---------- */
 function setSync(){const b=$("sync"); if(!b) return; const bad=saveFailed&&syncMode==="local", busy=(dirty||writing)&&!bad, bad2=bad||(!busy&&syncMode==="local");
@@ -1241,7 +1233,7 @@ document.addEventListener("keydown",e=>{
 });
 
 /* ===================== Locus 2 · views ===================== */
-let qaT="",qaC="",qaD="",setSec="look";
+let qaT="",setSec="look";
 const VIEWS=["today","tasks","courses","plan","library","settings"];
 function loadNavState(){for(const st of [()=>sessionStorage,()=>localStorage]){try{const o=JSON.parse(st().getItem("locus2.nav")||"null"); if(o&&VIEWS.includes(o.v)) return o}catch(e){}} return {v:"today",c:null}}
 const _nav0=loadNavState();
@@ -1282,7 +1274,7 @@ function todayView(){
   <div class="g2h one" data-k="top"><div class="cd rcard" data-k="ring"><svg width="132" height="132" viewBox="0 0 140 140" class="rsvg">${ring(n?d/n:0)}<text x="70" y="80" text-anchor="middle" class="rn">${d}/${n}</text></svg>
    <div class="rinfo">${lab("Витрачено сьогодні")}<div class="big">${mins?tm:"0 хв"}</div><div class="lab s">${n?(n-d?`Лишилось ${n-d} ${pl(n-d,"завдання","завдання","завдань")}`:"Усе на сьогодні зроблено"):"На сьогодні нічого не заплановано"}</div></div></div></div>
   <section data-k="list"><div class="sh">${lab("На сьогодні")}<div class="acts"><button class="pl g sm" data-act="openTake">Взяти ще</button></div></div>
-   <form class="cd qa" data-form="qa" data-k="qa"><input class="in" id="qa_t" value="${esc(qaT)}" placeholder="Нове завдання. Enter, щоб додати" autocomplete="off"><select class="in" id="qa_c" aria-label="Курс">${activeCourses().map(c=>`<option value="${c.id}"${(qaC||S.settings.lastCourse)===c.id?" selected":""}>${esc(c.name)}</option>`).join("")}</select><input class="in" type="date" id="qa_d" value="${qaD}" aria-label="Дедлайн"><button class="pl" type="submit" aria-label="Додати">${ic("plus",16)}</button></form>
+   <form class="cd qa" data-form="qa" data-k="qa"><input class="in" id="qa_t" value="${esc(qaT)}" placeholder="Нове завдання на сьогодні" autocomplete="off" enterkeyhint="done"><button class="pl" type="submit" aria-label="Додати">${ic("plus",16)}</button></form>
    ${open.map(x=>rowT(x)).join("")}
    ${open.length?"":`<div class="empty" data-k="empty"><b>${n?"Усе на сьогодні зроблено":"Нічого не заплановано"}</b><span>${n?"Можна взяти ще.":"Додай завдання або натисни «Взяти ще»."}</span></div>`}</section>
   ${done.length?`<section data-k="dn"><div class="sh">${lab("Зроблено")}<span class="lab">${done.length}</span></div>${done.map(x=>{const ms=spentOn(x); return rowT(x,{right:ms>=60000?fmtMs(ms):undefined})}).join("")}</section>`:""}`}
@@ -1647,14 +1639,14 @@ ACT.logout=async()=>{try{if(dirty||writing){clearTimeout(timer); dirty=true; wri
 
 /* ---------- quick add ---------- */
 const submitQA={sig:"",t:0};
-document.addEventListener("input",e=>{const i=e.target.id; if(i==="qa_t") qaT=e.target.value; else if(i==="qa_c") qaC=e.target.value; else if(i==="qa_d") qaD=e.target.value});
-document.addEventListener("change",e=>{if(e.target.id==="qa_c") qaC=e.target.value; if(e.target.id==="qa_d") qaD=e.target.value});
+document.addEventListener("input",e=>{if(e.target.id==="qa_t") qaT=e.target.value});
 document.addEventListener("submit",e=>{const f=e.target.closest("[data-form=qa]"); if(!f) return; e.preventDefault();
   const title=qaT.trim(); if(!title){shake($("qa_t")); $("qa_t").focus(); return}
-  const cid=($("qa_c").value)||(activeCourses()[0]||{}).id; if(!cid){toast("Спочатку створи курс"); return}
-  {const sig=cid+"|"+title+"|"+(qaD||""), now=Date.now(); if(submitQA.sig===sig&&now-submitQA.t<2500) return; submitQA.sig=sig; submitQA.t=now}
-  pushUndo(); S.tasks.push({id:uid(),courseId:cid,title,kind:"task",done:false,createdAt:Date.now(),due:qaD||"",plan:today(),subs:[]}); S.settings.lastCourse=cid; qaT=""; qaD=""; $("qa_t").value=""; $("qa_d").value="";
-  commit(); toast("Завдання додано",true); setTimeout(()=>{const n=$("qa_t"); if(n) n.focus()},50)});
+  const ac=activeCourses(), last=S.settings.lastCourse, cid=(ac.find(c=>c.id===last)||ac[0]||{}).id; if(!cid){toast("Спочатку створи курс"); return}
+  {const sig=cid+"|"+title, now=Date.now(); if(submitQA.sig===sig&&now-submitQA.t<2500) return; submitQA.sig=sig; submitQA.t=now}
+  pushUndo(); S.tasks.push({id:uid(),courseId:cid,title,kind:"task",done:false,createdAt:Date.now(),due:"",plan:today(),subs:[]});
+  qaT=""; $("qa_t").value="";
+  commit(); toast("Завдання додано на сьогодні",true); setTimeout(()=>{const n=$("qa_t"); if(n) n.focus()},50)});
 
 /* ===================== Locus 2 · tasks tab, take-more sheet, types ===================== */
 let tf={course:"",toK:"all",from:"",to:"",st:"open",type:"",group:"date",sem:""};
@@ -1675,7 +1667,6 @@ const tfActive=()=>(tf.course?1:0)+(tf.toK!=="all"?1:0)+(tf.st!=="open"?1:0)+(tf
 const tfExtra=()=>(tf.course?1:0)+(tf.type?1:0)+(tf.sem?1:0)+(["week","month","date"].includes(tf.toK)?1:0)+(tf.group!=="date"?1:0);
 function tasksView(){
   const L=tfList(), G=tfGroups(L), cn=tf.course&&course(tf.course), ty=typeOf(tf.type), lim=tfLimit(), fr=tfFrom();
-  const toL_unused={all:"Без обмежень",today:"До: сьогодні",week:"До: тиждень",month:"До: місяць",date:(fr&&lim)?fmtS(fr)+" – "+fmtS(lim):fr?"Від: "+fmtS(fr):lim?"До: "+fmtS(lim):"Діапазон дат"}[tf.toK];
   const stL={open:"Не зроблені",all:"Усі",done:"Зроблені"}[tf.st];
   const cnt=(S.types||[]).map(y=>[y,L.filter(x=>x.type===y.id).length]).filter(x=>x[1]);
   return `<div class="hd"><div>${lab("Усе про завдання")}<h1>Завдання</h1></div></div>
@@ -1870,7 +1861,6 @@ function gFixed(){
 }
 /* ---------- шар на картках (координати документа) ---------- */
 function vineDocLayer(){document.querySelectorAll(".vcd").forEach(e=>e.remove())}
-function vineNav(){}
 /* ---------- смуга саду вгорі екрана ---------- */
 function gStripHTML(){
   const st=vineStage(), ok=S.vine&&S.vine.last===today(); let d=`M0 22`, lv="";
