@@ -719,6 +719,9 @@ html:not([data-vs="0"]) .sheet{box-shadow:0 20px 60px rgba(0,0,0,.4)}
  .shh{margin-bottom:12px}.shh h2,.evh h2{font-size:26px;letter-spacing:-.01em}
  .vpop{padding-top:0}
 }
+/* 2.5.1: у спокої жодного фіксованого шару на весь екран (Safari фарбує по ним верх і низ) */
+#ov,#focus{visibility:hidden;transition-property:opacity,transform,backdrop-filter,visibility;transition-duration:.4s,.6s,.5s,0s;transition-delay:0s,0s,0s,.65s}
+#ov.open,#focus.open{visibility:visible;transition-delay:0s}
 </style></head>
 <body class="locked">
 <div id="gate"><div class="gl"><span class="lab">Навчальний трекер</span><div><div class="wm">Locus</div><ul class="gfe"><li>Бали за курсами в одному місці</li><li>План на день і дедлайни до модуля</li><li>Книги, календар, супервізії</li></ul></div><div class="rings"></div></div>
@@ -1116,7 +1119,7 @@ const fmtD=s=>s?s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4):"";
 const isActive=(k,id)=>!!(S.active&&S.active.kind===k&&S.active.id===id);
 const supTask=d=>S.tasks.find(x=>x.sup===d);
 /* ===================== Locus 2 · base ===================== */
-const LOCUS_BUILD="2.5.0";
+const LOCUS_BUILD="2.5.2";
 const $=id=>document.getElementById(id);
 const IC={
  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
@@ -1375,7 +1378,7 @@ function libraryView(){
   ${all.length?"":`<div class="empty" data-k="e"><b>${S.books.length?"Нічого не знайдено":"Книг поки немає"}</b><span>${S.books.length?"Спробуй іншу назву.":"Додай першу книгу або статтю."}</span></div>`}`}
 
 /* ---------- shell, render ---------- */
-function viewHTML(){const h=view==="settings"?settingsView():view==="today"?todayView():view==="tasks"?tasksView():view==="courses"?coursesView():view==="plan"?planView():libraryView(); return view==="settings"?h:withStrip(h)}
+function viewHTML(){const h=view==="settings"?settingsView():view==="today"?todayView():view==="tasks"?tasksView():view==="courses"?coursesView():view==="plan"?planView():libraryView(); return h}
 function buildNav(){const h=TABS.map(([k,n,i])=>`<button class="nv" data-act="nav" data-v="${k}" data-k="${k}" aria-label="${n}"><span class="nvi">${ic(i,21)}</span><span class="nvl">${n}</span></button>`).join("");
   $("rail").innerHTML=`<div class="logo">L</div>${h}<div class="sp"></div><button class="nv" data-act="search" aria-label="Пошук" title="Пошук (Ctrl+K)"><span class="nvi">${ic("search",22)}</span><span class="nvl">Пошук</span></button><button class="nv" data-v="settings" data-act="settings" aria-label="Налаштування" title="Налаштування"><span class="nvi">${ic("settings",22)}</span><span class="nvl">Налашт.</span></button>`;
   $("bnav").innerHTML=h+`<button class="nv" data-act="search" aria-label="Пошук"><span class="nvi">${ic("search",22)}</span><span class="nvl">Пошук</span></button>`}
